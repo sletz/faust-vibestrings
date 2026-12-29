@@ -7,7 +7,9 @@ knobs = environment { volume = 1; tone = 0.5; selected(k) = k == 0; level(k) = 1
 os = library("oscillators.lib");
 picks = vs.keyPlucks(electricGuitar, 52, 100, 1);
 plucks = vs.keyPlucks(guitar, 52, 100, 1);
+plucks = vs.keyPlucks(slapBass, 40, 100, 1);
 si = library("signals.lib");
+slapBass = library("slap_bass.lib");
 violin = library("violin.lib");
 vs = library("vibestrings.lib");
 
@@ -16,6 +18,7 @@ pickupFlux_test = 0.5*os.osc(110), 0 : vs.pickupFlux(1, 0.018, 2e-5, 0.003, 0);
 guitarCircuit_test = 0.1*os.sawtooth(110), 0, 0 : vs.guitarCircuit(electricGuitar, knobs);
 softEnd_test = 2*os.osc(440) : vs.softEnd;
 plucked_test = par(s, guitar.strings, (0, 0, 0)) : vs.plucked(guitar, plucks);
+fretboard_test = par(s, slapBass.strings, (plucks.f.pitch(s), 0, 0)) : vs.fretboard(slapBass, plucks);
 electric_test = par(s, electricGuitar.strings, (0, 0, 0)) : vs.electric(electricGuitar, picks, knobs);
 bowed_test = par(s, violin.strings, (0, 0, 0, 0.2*(s == 2), 0.5*(s == 2), 0)) : vs.bowed(violin, h.bowing(violin));
 keyPlucks_test = par(s, guitar.strings, (plucks.f.delay(s, plucks.f.pitch(s)), 0, 0)) : vs.plucked(guitar, plucks);

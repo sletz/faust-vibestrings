@@ -52,7 +52,9 @@ double loud(const std::vector<double>& v, std::size_t a, std::size_t b) {
   return 10 * std::log10(sum / double(b - a) + 1e-300);
 }
 
-int gFar = 0;                                           // passages that differ by more than -80 dB in the first 10 ms
+// Passages that differ in their first 10 ms by more than -80 dB, and by 6 dB more than the original from itself: just after a finger lands
+// a sixth semitone higher on the violin, one part in 10^15 of bow force is enough to move the original by -72 dB.
+int gFar = 0;
 
 /// Milliseconds before two sounds differ by more than -80 dB of the highest peak, and their levels over the second half.
 void report(const char* name, double fs, bool glides = false) {
@@ -71,7 +73,7 @@ void report(const char* name, double fs, bool glides = false) {
   };
   std::printf("%-26s %8.3g Pa   port %5.0f ms, first 10 ms %6.0f dB, level %+.2f dB   original against itself %5.0f ms, %6.0f dB, level %+.2f dB\n", name, high, agree(y), early(y),
               loud(y, half, x.size()) - loud(x, half, x.size()), agree(z), early(z), loud(z, half, x.size()) - loud(x, half, x.size()));
-  gFar += !glides && !(early(y) <= -80.0);
+  gFar += !glides && !(early(y) <= std::max(-80.0, early(z) + 6.0));
   from = x.size();
 }
 }  // namespace
@@ -143,6 +145,6 @@ int main(int argc, char** argv) {
   start();
   all([&](auto& it) { it.touch(2, it.length(2, 0.0) / 3, 0.5); });
   strokes({{0, 0, 0}, {0, 0, 0}, {0.3, f, 0}}, 0.4), report("a harmonic", fs);
-  if (gFar) std::printf("%d passages differ by more than -80 dB in their first 10 ms\n", gFar);
+  if (gFar) std::printf("%d passages differ too much in their first 10 ms\n", gFar);
   return gFar != 0;
 }

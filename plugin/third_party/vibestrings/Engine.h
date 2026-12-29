@@ -7,7 +7,7 @@
 //
 // Port of python/vibestrings/live/engine.py and rate.py.
 
-// Modified for Faust VibeStrings: one musician, whose strings are a Faust program; no keyboards, no slapped or fretless bass, no sustainer.
+// Modified for Faust VibeStrings: one musician, whose strings are a Faust program; no keyboards, no sustainer.
 
 #pragma once
 
@@ -55,6 +55,7 @@ private:
   std::unique_ptr<PluckStyle> pluck_;
   std::unique_ptr<BowStyle> bow_;
   std::unique_ptr<StringBank> strings_, pizzicato_;
+  std::unique_ptr<BoardBank> board_;
   bool on_ = false;                          // with its mute
 };
 

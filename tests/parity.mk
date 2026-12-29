@@ -57,6 +57,13 @@ build/ported/%.o: generated/%.cpp $(HEADERS)
 build/compare_%: tests/compare_%.cpp tests/ported.h $(UPOBJ) $(PORTOBJ) $(PROGRAMS:%=build/obj/%.o) build/obj/room.o
 	$(CXX) $(OPT) $(UPINC) -isystem generated -Wall -Wextra $< $(UPOBJ) $(PORTOBJ) $(PROGRAMS:%=build/obj/%.o) build/obj/room.o -o $@
 
+# The two basses of the page, against VibeStrings with the same strings at 48 kHz (scripts/light_basses.py)
+build/compare_light: tests/compare_strings.cpp tests/ported.h $(UPOBJ) $(PORTOBJ:%/Instruments.o=%/Light.o) $(LIGHT:%=build/obj/%.o) build/obj/room.o
+	$(CXX) $(OPT) $(UPINC) -isystem generated -Wall -Wextra $(filter-out %.h,$^) -o $@
+
+$(LIGHT:%=build/light/%.vsinst): scripts/light_basses.py
+	$(PYTHON) $< $(VIBESTRINGS)
+
 build/room_original: tests/room_original.cpp $(UPOBJ)
 	$(CXX) $(OPT) $(UPINC) $^ -o $@
 
@@ -67,8 +74,15 @@ build/room_port: tests/room_port.cpp generated/room_dsp.h
 build/render: tests/render.cpp $(ENGINE_OBJ)
 	$(CXX) $(OPT) $(INCLUDES) -Wall -Wextra $^ -o $@
 
+# The same for the two basses of the page, whose strings are at 48 kHz
+LIGHT_OBJ = $(filter-out build/obj/Instruments.o $(PROGRAMS:%=build/obj/%.o),$(ENGINE_OBJ)) build/obj/Light.o $(LIGHT:%=build/obj/%.o)
+build/render_light: tests/render.cpp $(LIGHT_OBJ)
+	$(CXX) $(OPT) $(INCLUDES) -Wall -Wextra $^ -o $@
+build/play_light: build/play $(LIGHT_OBJ)
+	$(CXX) $(OPT) $(INCLUDES) -w build/play.cpp $(LIGHT_OBJ) -o $@
+
 # The circuit of the electric instruments alone
-ELECTRICS = electric_single_coils electric_humbuckers split_coil_bass two_coil_bass
+ELECTRICS = electric_single_coils electric_humbuckers split_coil_bass two_coil_bass slap_bass fretless_bass
 build/circuits/%/circuit_program.h: dsp/%_circuit.dsp dsp/%.lib $(LIB) plugin/faust-class.cpp
 	@mkdir -p $(@D)
 	$(CPP) -cn circuit_program $< -o $@
@@ -82,8 +96,9 @@ THEIRS = $(VIBESTRINGS)/instruments
 parity: parity-strings parity-bow parity-circuit parity-notes parity-players parity-room parity-page
 	@echo 'The port follows VibeStrings'
 
-parity-strings: build/compare_strings
+parity-strings: build/compare_strings build/compare_light $(LIGHT:%=build/light/%.vsinst)
 	@for i in $(PLUCKED); do echo "== $$i"; build/compare_strings $(THEIRS)/$$i.vsinst instruments/$$i.vsinst || exit 1; done
+	@for i in $(LIGHT); do echo "== $$i"; build/compare_light build/light/$$i.vsinst instruments/$$i.vsinst || exit 1; done
 	@for i in $(BOWED); do echo "== $$i, pizzicato"; build/compare_strings $(THEIRS)/$$i.vsinst instruments/$$i.vsinst pizz || exit 1; done
 
 parity-bow: build/compare_bow
@@ -92,8 +107,9 @@ parity-bow: build/compare_bow
 parity-circuit: $(ELECTRICS:%=build/circuit_%)
 	@for i in $(ELECTRICS); do echo "== $$i"; build/circuit_$$i $(THEIRS)/$$i.vsinst || exit 1; done
 
-parity-notes: build/play build/play_original
+parity-notes: build/play build/play_light build/play_original
 	$(PYTHON) tests/compare_notes.py build/play_original build/play $(VIBESTRINGS)
+	$(PYTHON) tests/compare_notes.py build/play_original build/play_light $(VIBESTRINGS) $(LIGHT)
 
 parity-players: build/play
 	$(PYTHON) tests/compare_players.py $(FAUSTPROBE) build/play
@@ -102,8 +118,8 @@ parity-room: build/room_original build/room_port
 	$(PYTHON) tests/compare_room.py build/room_original build/room_port
 
 # The page against the plugin
-parity-page: build/render
-	$(NODE) tests/compare_page.mjs build/render
+parity-page: build/render build/render_light
+	$(NODE) tests/compare_page.mjs build/render build/render_light $(LIGHT:%_light=%)
 
 # Not a test: the bowed instruments next to those of faust-violin, a checkout of which is in FAUST_VIOLIN (docs/faust-violin.md)
 FAUST_VIOLIN ?= ../faust-violin

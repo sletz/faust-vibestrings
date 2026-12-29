@@ -22,11 +22,5 @@
    "drift"
   ],
   "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
- },
- "violin": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
  }
 }

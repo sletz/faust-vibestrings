@@ -12,7 +12,7 @@ same question in different ways.
 | Excitation | bow, finger, pick, light finger | bow, and a pizzicato |
 | Bow | several groups of hairs across its width; rosin that warms up and softens | one point, with Friedlander's construction and its hysteresis |
 | String | two axes; a tension that follows the level | one axis |
-| Body | 206 to 588 modes, which push the strings in one to three directions | 208 to 235 modes |
+| Body | 329 to 749 modes, which push the strings in one to three directions | 208 to 235 modes |
 | Strings that are not played | ring through the bridge | ring through the bridge |
 | Rate | that of its numbers, 96 kHz: the hosts convert | any, with four steps per sample at 44.1 and 48 kHz |
 | Player | hands in C++, with their articulations, positions and strokes; a simple one in Faust | in Faust, with slow random movements of the finger and of the bow |
@@ -27,22 +27,22 @@ Faust VibeStrings, the second faust-violin; the notes are MIDI keys.
 
 | Note | Pitch (cents) | Beside the harmonics (dB) | Centroid (Hz) | Pitch moves by (cents) | Level moves by (dB) | Attack (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Violin, 55 | +0.2 / -0.3 | -39 / -21 | 804 / 1398 | 0.06 / 1.6 | 0.01 / 0.5 | 0.17 / 0.08 |
-| Violin, 69 | +0.3 / -0.7 | -44 / -36 | 1090 / 784 | 0.03 / 1.2 | 0.04 / 0.8 | 0.11 / 0.10 |
-| Violin, 74 | +0.2 / -3.5 | -45 / -30 | 1835 / 2188 | 0.05 / 2.9 | 0.01 / 0.3 | 0.04 / 0.05 |
-| Violin, 88 | +0.4 / -4.2 | -43 / -31 | 3100 / 2003 | 0.02 / 2.3 | 0.00 / 0.3 | 0.05 / 0.08 |
-| Viola, 48 | +0.7 / -0.6 | -37 / -22 | 592 / 764 | 0.07 / 1.4 | 0.01 / 0.5 | 0.19 / 0.10 |
-| Viola, 62 | -0.6 / -1.1 | -36 / -31 | 825 / 939 | 0.06 / 1.1 | 0.01 / 1.0 | 0.08 / 0.11 |
-| Viola, 67 | -0.2 / -3.7 | -43 / -38 | 781 / 621 | 0.04 / 2.7 | 0.01 / 0.4 | 0.27 / 0.09 |
-| Viola, 81 | -0.1 / -4.0 | -34 / -37 | 1866 / 1029 | 0.05 / 3.0 | 0.01 / 0.5 | 0.06 / 0.09 |
-| Cello, 36 | +5.7 / -0.7 | -38 / -18 | 226 / 517 | 0.73 / 1.2 | 0.31 / 0.5 | 1.49 / 0.12 |
-| Cello, 50 | +0.4 / -0.9 | -47 / -24 | 203 / 616 | 0.12 / 1.2 | 0.09 / 1.0 | 0.27 / 0.14 |
-| Cello, 55 | +0.4 / -3.8 | -42 / -33 | 321 / 428 | 0.09 / 1.8 | 0.03 / 0.3 | 0.10 / 0.14 |
-| Cello, 69 | -2.7 / -4.3 | -34 / -27 | 1007 / 1377 | 0.08 / 2.9 | 0.05 / 0.2 | 0.13 / 0.09 |
+| Violin, 55 | +0.2 / -0.3 | -37 / -21 | 907 / 1398 | 0.05 / 1.6 | 0.01 / 0.5 | 0.17 / 0.08 |
+| Violin, 69 | +0.3 / -0.7 | -42 / -36 | 1259 / 784 | 0.04 / 1.2 | 0.04 / 0.8 | 0.11 / 0.10 |
+| Violin, 74 | +0.3 / -3.5 | -43 / -30 | 2220 / 2188 | 0.05 / 2.9 | 0.01 / 0.3 | 0.04 / 0.05 |
+| Violin, 88 | +0.4 / -4.2 | -42 / -31 | 3439 / 2003 | 0.02 / 2.3 | 0.00 / 0.3 | 0.05 / 0.08 |
+| Viola, 48 | +0.7 / -0.6 | -37 / -22 | 616 / 764 | 0.07 / 1.4 | 0.01 / 0.5 | 0.19 / 0.10 |
+| Viola, 62 | -0.6 / -1.1 | -36 / -31 | 846 / 939 | 0.06 / 1.1 | 0.01 / 1.0 | 0.08 / 0.11 |
+| Viola, 67 | -0.2 / -3.7 | -42 / -38 | 801 / 621 | 0.04 / 2.7 | 0.01 / 0.4 | 0.27 / 0.09 |
+| Viola, 81 | -0.1 / -4.0 | -33 / -37 | 1970 / 1029 | 0.05 / 3.0 | 0.01 / 0.5 | 0.06 / 0.09 |
+| Cello, 36 | +5.6 / -0.7 | -37 / -18 | 229 / 517 | 0.71 / 1.2 | 0.31 / 0.5 | 1.49 / 0.12 |
+| Cello, 50 | +0.4 / -0.9 | -46 / -24 | 202 / 616 | 0.12 / 1.2 | 0.09 / 1.0 | 0.27 / 0.14 |
+| Cello, 55 | +0.4 / -3.8 | -42 / -33 | 325 / 428 | 0.08 / 1.8 | 0.03 / 0.3 | 0.10 / 0.14 |
+| Cello, 69 | -2.7 / -4.3 | -35 / -27 | 1259 / 1377 | 0.09 / 2.9 | 0.04 / 0.2 | 0.15 / 0.09 |
 | Double bass, 28 | -3.5 / -0.2 | -41 / -22 | 95 / 187 | 0.18 / 1.4 | 0.02 / 0.4 | 0.34 / 0.33 |
-| Double bass, 38 | +2.1 / -1.0 | -47 / -19 | 98 / 322 | 0.20 / 1.6 | 0.03 / 1.0 | 0.21 / 0.12 |
-| Double bass, 45 | +4.9 / -3.6 | -37 / -32 | 264 / 181 | 0.06 / 2.5 | 0.03 / 0.4 | 2.15 / 0.15 |
-| Double bass, 57 | -0.2 / -4.4 | -44 / -31 | 349 / 338 | 0.04 / 3.2 | 0.03 / 0.4 | 0.58 / 0.09 |
+| Double bass, 38 | +2.1 / -1.0 | -46 / -19 | 98 / 322 | 0.21 / 1.6 | 0.03 / 1.0 | 0.21 / 0.12 |
+| Double bass, 45 | +4.9 / -3.6 | -38 / -32 | 264 / 181 | 0.06 / 2.5 | 0.02 / 0.4 | 2.15 / 0.15 |
+| Double bass, 57 | -0.2 / -4.4 | -44 / -31 | 348 / 338 | 0.04 / 3.2 | 0.03 / 0.4 | 0.58 / 0.09 |
 
 - **Steadiness.** This port holds a note almost without movement, with little beside its harmonics. The player of
   faust-violin moves the finger and the bow slowly at random, as a person does, and its notes carry more noise. The
@@ -64,7 +64,7 @@ Share of one core of an Apple M5, without the hall, in C++, one instrument with 
 
 | | Faust VibeStrings, at 96 kHz | faust-violin |
 | --- | ---: | ---: |
-| Violin | 0.07 | 0.04 |
-| Double bass | 0.16 | 0.04 |
+| Violin | 0.10 | 0.04 |
+| Double bass | 0.20 | 0.04 |
 
 The groups of hairs, the second axis and the larger bodies are what this port pays for.

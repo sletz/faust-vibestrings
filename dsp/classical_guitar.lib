@@ -3,6 +3,7 @@
 
 rate = 48000;  // Hz, the sample rate of these numbers
 strings = 6;
+board = 0;  // the strings are waves
 sets = 6;  // of coefficients, along each string
 step = 4;  // semitones of a set
 size = 512;  // of the lines

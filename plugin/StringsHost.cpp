@@ -21,7 +21,7 @@ namespace {
 constexpr double kSilence = -60.0;                     // dB, the lowest volume
 constexpr double kFade = 0.05;                         // s, into a hall or out of it
 constexpr Range kRanges[kSettings] = {
-    {"Instrument", "", 0, 9, 1, 0},
+    {"Instrument", "", 0, 11, 1, 0},
     {"Articulation", "", 0, 19, 1, 0},
     {"Dynamics", "", -0.01, 1, 0.01, -0.01},           // below 0: the level follows the velocity
     {"Vibrato", "", 0, 1, 0.01, 0.5},
@@ -51,6 +51,13 @@ double fromDecibels(double x) { return std::pow(10.0, x / 20.0); }
 }  // namespace
 
 const Range& rangeOf(int setting) { return kRanges[setting]; }
+
+double usualOf(int setting, const vs::Instrument& instrument) {
+  if (setting == kVibrato && !instrument.bowed()) return 0.0;
+  if ((setting == kBridgeLevel || setting == kNeckLevel) && instrument.electric && instrument.circuit.blendPot > 0.0)
+    return instrument.circuit.level[static_cast<std::size_t>(setting - kBridgeLevel)];
+  return kRanges[setting].usual;
+}
 
 int instruments() { return static_cast<int>(embedded().size()); }
 

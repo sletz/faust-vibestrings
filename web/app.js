@@ -51,7 +51,7 @@ function control(name) {
   (show[k] = () => { input.value = values[k]; output.textContent = text(values[k]); })();
   return el("label", { title: HINTS[name] ?? "" }, name, output, input);
 }
-const usual = (k) => (k === number.Vibrato && !instrument.bowed ? 0 : settings[k][5]);
+const usual = (k) => instrument.usual.find(([of]) => of === k)?.[1] ?? settings[k][5];
 
 function draw() {
   show.length = 0;
@@ -130,7 +130,7 @@ function paint() {
   const end = width - BRIDGE;
   g.fillStyle = "#1a100c";
   g.fillRect(NUT, 0, place(instrument.bowed ? 28 : 20, width) - NUT, height); // the fingerboard
-  if (!instrument.bowed) for (let k = 1; k <= 20; k += 1) { g.fillStyle = "#6d5647"; g.fillRect(place(k, width) - 1, 0, 1.5, height); }
+  if (instrument.fretted) for (let k = 1; k <= 20; k += 1) { g.fillStyle = "#6d5647"; g.fillRect(place(k, width) - 1, 0, 1.5, height); }
   g.fillStyle = "#e2b26a";
   g.fillRect(NUT - 3, 0, 3, height);
   g.fillRect(end, 0, 4, height);
@@ -207,8 +207,7 @@ function choose(index) {
   instrument = instruments[index];
   values[number.Instrument] = index;
   values[number.Articulation] = 0;
-  values[number.Dynamics] = settings[number.Dynamics][5];
-  values[number.Vibrato] = usual(number.Vibrato);
+  for (const name of ["Dynamics", "Vibrato", "Bridge pickup", "Neck pickup"]) values[number[name]] = usual(number[name]);
   values[number.Pickups] = 0;
   values[number.Mute] = 0;
   held.clear();

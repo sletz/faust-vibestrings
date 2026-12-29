@@ -1,7 +1,7 @@
 # The iPlug2 plugin: standalone, VST3, CLAP and Audio Unit. `make plugin` generates the C++ of the Faust programs
 # (generated/) first and calls this file.
 cmake_minimum_required(VERSION 3.20)
-project(FaustVibeStrings VERSION 0.5.0 LANGUAGES C CXX)
+project(FaustVibeStrings VERSION 0.6.0 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)
 endif()
@@ -55,6 +55,7 @@ if(NOT EXISTS "${ROOT}/generated/Instruments.cpp" OR NOT EXISTS "${ROOT}/generat
   message(FATAL_ERROR "generated/ is not complete: run `make cpp`")
 endif()
 file(GLOB PROGRAMS "${ROOT}/generated/*.cpp")
+list(FILTER PROGRAMS EXCLUDE REGEX "[Ll]ight\\.cpp$")      # the basses of the page
 set(HANDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vibestrings")
 add_library(strings_dsp STATIC ${PROGRAMS} FaustStrings.cpp StringsHost.cpp "${HANDS}/Hand.cpp" "${HANDS}/Strings.cpp" "${HANDS}/Plucked.cpp" "${HANDS}/Bowed.cpp" "${HANDS}/Engine.cpp")
 target_compile_features(strings_dsp PUBLIC cxx_std_20)

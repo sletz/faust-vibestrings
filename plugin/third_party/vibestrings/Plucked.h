@@ -1,6 +1,6 @@
 // A guitar, a bass, or the pizzicato of the violin family under the keys. Port of LivePlucked, python/vibestrings/live/strings.py.
 
-// Modified for Faust VibeStrings: the strings and the circuit are a Faust program (plugin/FaustStrings.h); no sustainer, no slapped bass.
+// Modified for Faust VibeStrings: the strings and the circuit are a Faust program (plugin/FaustStrings.h); no sustainer.
 
 #pragma once
 
@@ -27,7 +27,7 @@ struct PluckStyle {
 
 class Plucked final : public Voice {
 public:
-  Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, Schedule& schedule, std::uint64_t seed = 0);
+  Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, Schedule& schedule, std::uint64_t seed = 0);
   void noteOn(int note, int velocity) override;
   void noteOff(int note) override;
   void bend(double semitones) override { wheel_ = 100.0 * semitones; }
@@ -59,7 +59,7 @@ private:
   std::unique_ptr<PluckedStrings> strings_;
   Hand hand_;
   KeyList where_;
-  bool pedal_ = false, waiting_[kMostStrings] = {}, touched_[kMostStrings] = {};
+  bool slapped_, pedal_ = false, waiting_[kMostStrings] = {}, touched_[kMostStrings] = {};
   Articulation articulation_ = Articulation::Normal;
   double wheel_ = 0.0, depth_ = 0.0, faster_ = 1.0, struck_[kMostStrings] = {};
   int turn_[kMostStrings] = {}, velocity_[kMostStrings] = {}, count_;

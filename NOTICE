@@ -16,7 +16,7 @@ LICENSE, or https://www.gnu.org/licenses/.
 The port is a modified version of VibeStrings (the commit of
 reference/UPSTREAM_COMMIT), made in December 2026: its signal processing
 rewritten in Faust (dsp/), its hands adapted to it (plugin/third_party/
-vibestrings), ten of its instruments converted (instruments/, dsp/), a new
+vibestrings), twelve of its instruments converted (instruments/, dsp/), a new
 plugin (plugin/) and a new web page (web/).
 dsp/roomreverb.lib and dsp/roomtables.lib come from Faust VibeReverb, the Faust
 port of VibeReverb, by the same author, GPL-3.0-only.

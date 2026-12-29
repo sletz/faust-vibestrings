@@ -5,7 +5,7 @@
 
 The numbers of the hands (instruments/NAME.vsinst) as bytes, in the order of the arguments, and the function that makes the Faust
 program of each instrument; the bowed ones have a second one, for the strings plucked with a finger (generated/NAME_pizz_dsp.h).
-Then the phrase that shows each of them (music/phrases.txt).
+Then the phrase that shows each of them (music/phrases.txt); that of NAME_light is the one of NAME.
 """
 import re
 import sys
@@ -56,7 +56,7 @@ def main():
     text += ["\nconst std::vector<Embedded>& embedded() {\n  static const std::vector<Embedded> all = {\n"]
     text += [f'    {{"{n}", k_{n}, {(HERE / "instruments" / f"{n}.vsinst").stat().st_size}}},\n' for n in names]
     text += ["  };\n  return all;\n}\n\n"]
-    music = phrases()
+    music = {n: x for name, x in phrases().items() for n in (name, f"{name}_light")}
     for n in names:
         notes = [f"{{{a:.4f}, {b:.4f}, {k}, {v}}}" for a, b, k, v in sorted(music[n][1])]
         text.append(f"static const Note n_{n}[] = {{{', '.join(notes)}}};\n")

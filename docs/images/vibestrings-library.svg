@@ -28,8 +28,8 @@
   <rect x="10" y="584" width="980" height="74" rx="10" class="b5"/>
   <text x="34" y="34" class="bt" text-anchor="start">Programs</text>
   <rect x="34" y="42" width="570" height="54" rx="7" class="box"/>
-  <text x="319.0" y="65.5" class="t" text-anchor="middle">Fourteen instruments to play</text>
-  <text x="319.0" y="83.5" class="f" text-anchor="middle">violin.dsp, violin_pizz.dsp … two_coil_bass.dsp</text>
+  <text x="319.0" y="65.5" class="t" text-anchor="middle">Sixteen instruments to play</text>
+  <text x="319.0" y="83.5" class="f" text-anchor="middle">violin.dsp, violin_pizz.dsp … fretless_bass.dsp</text>
   <rect x="640" y="42" width="334" height="54" rx="7" class="box"/>
   <text x="807.0" y="65.5" class="t" text-anchor="middle">Plugin and web page</text>
   <text x="807.0" y="83.5" class="f" text-anchor="middle">violin_host.dsp …, room.dsp</text>
@@ -75,7 +75,7 @@
   <text x="319.0" y="409.5" class="d" text-anchor="middle">I, C</text>
   <rect x="434" y="368" width="170" height="54" rx="7" class="box key"/>
   <text x="519.0" y="391.5" class="t" text-anchor="middle">electric</text>
-  <text x="519.0" y="409.5" class="d" text-anchor="middle">I, C, K</text>
+  <text x="519.0" y="409.5" class="d" text-anchor="middle">I, C, K; or on fretboard</text>
   <rect x="800" y="368" width="174" height="54" rx="7" class="box"/>
   <text x="887.0" y="391.5" class="t" text-anchor="middle">C and K of a host</text>
   <text x="887.0" y="409.5" class="f" text-anchor="middle">host.lib</text>
@@ -103,7 +103,7 @@
   <text x="34" y="608" class="bt" text-anchor="start">Data</text>
   <rect x="180" y="594" width="794" height="54" rx="7" class="box"/>
   <text x="577.0" y="617.5" class="t" text-anchor="middle">The numbers I of each instrument, for one sample rate</text>
-  <text x="577.0" y="635.5" class="f" text-anchor="middle">violin.lib, violin_pizz.lib … two_coil_bass.lib</text>
+  <text x="577.0" y="635.5" class="f" text-anchor="middle">violin.lib, violin_pizz.lib … fretless_bass.lib</text>
   <path d="M34 682 L70 682" class="s" marker-end="url(#s)"/>
   <text x="78" y="686" class="d" text-anchor="start">calls</text>
   <path d="M150 682 L186 682" class="c" marker-end="url(#c)"/>

@@ -17,9 +17,11 @@ FAUST_ARCH_DIR ?= $(shell $(FAUST) --archdir)
 VIBESTRINGS ?= build/vibestrings
 
 BOWED = violin viola cello contrabass
-PLUCKED = classical_guitar folk_guitar electric_single_coils electric_humbuckers split_coil_bass two_coil_bass
+PLUCKED = classical_guitar folk_guitar electric_single_coils electric_humbuckers split_coil_bass two_coil_bass slap_bass fretless_bass
 INSTRUMENTS = $(BOWED) $(PLUCKED)
 PROGRAMS = $(INSTRUMENTS) $(BOWED:%=%_pizz)
+# The basses above a fingerboard with strings at 48 kHz and not 96: a third of the work, for the page
+LIGHT = slap_bass_light fretless_bass_light
 LIB = dsp/vibestrings.lib dsp/host.lib
 # Short delays are copied rather than addressed (-mcd 4): the filters of the electric guitars take half the time
 CPP = $(FAUSTRS) -lang cpp -double -mcd 4 -i --timeout 0 -A "$(FAUST_ARCH_DIR)" -I "$(FAUST_INC_DIR)" -I dsp -a plugin/faust-class.cpp
@@ -72,7 +74,7 @@ check-robust:
 # ---- C++
 cpp: $(PROGRAMS:%=generated/%.cpp) generated/room.cpp generated/base.h generated/Instruments.cpp
 
-$(PROGRAMS:%=generated/%_dsp.h): generated/%_dsp.h: dsp/%_host.dsp dsp/%.lib $(LIB) plugin/faust-class.cpp
+$(PROGRAMS:%=generated/%_dsp.h) $(LIGHT:%=generated/%_dsp.h): generated/%_dsp.h: dsp/%_host.dsp dsp/%.lib $(LIB) plugin/faust-class.cpp
 	@mkdir -p generated
 	$(CPP) -cn $*_dsp $< -o $@
 
@@ -86,12 +88,16 @@ generated/base.h: plugin/faust-class.cpp
 	@echo 'process = 0;' > generated/base.dsp
 	$(CPP) -cn base generated/base.dsp -o $@
 
-$(PROGRAMS:%=generated/%.cpp) generated/room.cpp: generated/%.cpp: generated/%_dsp.h Makefile
+$(PROGRAMS:%=generated/%.cpp) $(LIGHT:%=generated/%.cpp) generated/room.cpp: generated/%.cpp: generated/%_dsp.h Makefile
 	@printf '#define FAUSTFLOAT double\n#include <memory>\n#include "$*_dsp.h"\nnamespace faustvibestrings { std::unique_ptr<::dsp> new_$*() { return std::make_unique<::$*_dsp>(); } }\n' > $@
 
 generated/Instruments.cpp: scripts/embed_instruments.py $(INSTRUMENTS:%=instruments/%.vsinst) music/phrases.txt
 	@mkdir -p generated
 	$(PYTHON) scripts/embed_instruments.py $@ $(INSTRUMENTS)
+
+generated/Light.cpp: scripts/embed_instruments.py $(LIGHT:%=instruments/%.vsinst) music/phrases.txt
+	@mkdir -p generated
+	$(PYTHON) scripts/embed_instruments.py $@ $(LIGHT)
 
 # ---- The page: one WebAssembly module per instrument, with its two programs if it is bowed, and the halls
 WEB_OPT = -std=c++20 -O3 -msimd128 -DNDEBUG -Wno-unused-command-line-argument
@@ -108,10 +114,15 @@ build/web/data_%.cpp: scripts/embed_instruments.py instruments/%.vsinst music/ph
 	@mkdir -p build/web
 	$(PYTHON) scripts/embed_instruments.py $@ $*
 
-web/wasm/%.wasm: build/web/%.o build/web/data_%.cpp $(WEB_OBJ) build/web/room.o
+define MODULE
 	@mkdir -p web/wasm
 	$(EMCXX) $(WEB_OPT) $(INCLUDES) $(filter-out %.h Makefile,$^) $(WEB_LINK) -o build/web/module_$*.js
 	cp build/web/module_$*.wasm $@
+endef
+web/wasm/%.wasm: build/web/%.o build/web/data_%.cpp $(WEB_OBJ) build/web/room.o
+	$(MODULE)
+$(LIGHT:%_light=web/wasm/%.wasm): web/wasm/%.wasm: build/web/%_light.o build/web/data_%_light.cpp $(WEB_OBJ) build/web/room.o
+	$(MODULE)
 $(foreach x,$(BOWED),$(eval web/wasm/$(x).wasm: build/web/$(x)_pizz.o))
 
 web/instruments.json: scripts/describe_wasm.mjs web/strings-wasm.js $(INSTRUMENTS:%=web/wasm/%.wasm)
@@ -133,6 +144,7 @@ plugin: cpp
 	$(CMAKE) --build build/plugin --config Release --parallel $(JOBS)
 
 instruments:
+	$(PYTHON) scripts/light_basses.py $(VIBESTRINGS)
 	$(PYTHON) scripts/gen_instruments.py $(VIBESTRINGS)
 
 

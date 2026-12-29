@@ -11,8 +11,8 @@ namespace {
 
 constexpr double kMute = 0.35;               // N s/m, side of the hand near the bridge: performance/plucked.py
 constexpr double kFretHeight = 1.0e-3, kPull = 1.2e-3;      // m, of performance/left_hand.py
-// Round robin, standard deviations of a full one: force and time to slip off (shares), direction (radians). Assumed.
-constexpr double kForceSpread = 0.10, kSlipSpread = 0.20, kAngleSpread = 0.10;
+// Round robin, standard deviations of a full one: force and time to slip off (shares), direction (radians), place (m). Assumed.
+constexpr double kForceSpread = 0.10, kSlipSpread = 0.20, kAngleSpread = 0.10, kPlaceSpread = 0.005;
 constexpr double kFingerCents = 12.0, kFingerRate = 4.8;    // vibrato of a plucked note with the wheel full up
 
 Neck limited(Neck neck, const PluckedStrings& strings) {
@@ -33,8 +33,8 @@ PluckStyle::PluckStyle(const InstrumentFile& file) : neck(file, "pluck", 0.0) {
   fretted = file.number("pluck/fretted") != 0.0;
 }
 
-Plucked::Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, Schedule& schedule, std::uint64_t seed)
-    : Voice(schedule), style_(style), strings_(std::move(strings)), hand_(limited(style.neck, *strings_)), count_(style.neck.strings()), chance_(seed + 0x9A17u) {
+Plucked::Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, Schedule& schedule, std::uint64_t seed)
+    : Voice(schedule), style_(style), strings_(std::move(strings)), hand_(limited(style.neck, *strings_)), slapped_(slapped), count_(style.neck.strings()), chance_(seed + 0x9A17u) {
   for (int s = 0; s < count_; ++s)
     sways_.emplace_back(style.fretted ? kFrettedHabit : kViolinHabit, kFingerRate, kFingerCents, 1.0, style.fretted, static_cast<std::uint64_t>(s));
   clear();
@@ -118,9 +118,10 @@ void Plucked::strike(int s, int stop, int velocity, Articulation kind, int parti
     force *= std::exp(variation_ * kForceSpread * chance_.mild());
     profile.slipLength *= std::exp(variation_ * kSlipSpread * chance_.mild());
     angle += variation_ * kAngleSpread * chance_.mild();
-    chance_.mild();                                    // the place, for strings computed point by point only: the lines of these are cut there
-  }
-  strings_->pluck(s, force, angle, profile);
+    strings_->shift(variation_ * kPlaceSpread * chance_.mild());
+  } else strings_->shift(0.0);
+  if (slapped_) strings_->slap(s, force);
+  else strings_->pluck(s, force, angle, profile);
   if (partial) {
     touched_[s] = strings_->touch(s, node(strings_->length(s, stop), partial, 0.5 * style_.place), 1.0);
     later(0.09, Lift, s, turn);

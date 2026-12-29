@@ -1,5 +1,19 @@
 # Changes
 
+## 0.6.0
+
+- Two more basses, whose strings really hit the fingerboard: slapped and fretless. Their strings are computed point by point
+  by a new function of the library, `fretboard`; they follow VibeStrings to -114 dB at worst. One string that rings takes
+  0.27 of a core of an Apple M5, four strings a whole core.
+- The page plays these two basses with strings at 48 kHz, a third of the work, a little different in the treble
+  (docs/port.md).
+- An instrument sets the levels of its own pickups when it is chosen, and no frets are drawn on a string that has none.
+- Follows VibeStrings 0.2.0: brighter pizzicati of the violin family, a brighter folk guitar, and bodies of the bowed
+  instruments that radiate up to 14 kHz, with 329 modes (violin, viola), 555 (cello) and 749 (double bass) instead of
+  206 to 588. The bowed instruments take 20 to 40 % more time. The other instruments do not change.
+- `parity-bow` accepts, in a passage where the original is less steady than the bound of -80 dB, what the original does
+  to itself, and 6 dB more (docs/port.md).
+
 ## 0.5.0
 
 The first version of the Faust port of [VibeStrings](https://github.com/pemaceelectro-cmd/vibestrings).

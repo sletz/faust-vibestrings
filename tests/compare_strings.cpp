@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 
 #include "ported.h"
@@ -15,8 +16,8 @@ namespace {
 int gLate = 0;                                          // samples of delay of the pickups
 int gFar = 0;                                           // passages that differ by more than -60 dB
 struct Both {
-  WaveStrings& a;
-  ported::FaustStrings& b;
+  PluckedStrings& a;
+  ported::FaustProgram& b;
   int pickups;
   std::vector<double> x, y;
   int voices;
@@ -63,17 +64,27 @@ int main(int argc, char** argv) {
   }
   const std::string id(file.text("id"));
   const bool pizz = argc > 3 && !std::strcmp(argv[3], "pizz");
-  const StringBank bank(file, pizz ? "pizzicato/strings" : "strings");
-  WaveStrings original(bank, true);
+  const bool board = file.text("kind") == "board";       // strings computed point by point, above a fingerboard
+  std::unique_ptr<StringBank> bank;
+  std::unique_ptr<BoardBank> points;
+  std::unique_ptr<PluckedStrings> theirs;
+  if (board) theirs = std::make_unique<BoardStrings>(*(points = std::make_unique<BoardBank>(file)), 1);
+  else theirs = std::make_unique<WaveStrings>(*(bank = std::make_unique<StringBank>(file, pizz ? "pizzicato/strings" : "strings")), true);
+  PluckedStrings& original = *theirs;
   ported::InstrumentFile small;
   if (!small.load(argv[2])) return std::printf("%s cannot be read\n", argv[2]), 1;
-  const ported::StringBank own(small, pizz ? "pizzicato/strings" : "strings");
-  const auto held = ported::FaustStrings::of(id, own, pizz);
-  ported::FaustStrings& faust = *held;
-  int pickups = 0;
-  for (const int k : bank.coilPickup) pickups = std::max(pickups, k + 1);
-  gLate = pickups ? 1 : 0;
-  Both both{original, faust, pickups, {}, {}, bank.strings};
+  std::unique_ptr<ported::StringBank> own;
+  std::unique_ptr<ported::BoardBank> ownPoints;
+  std::unique_ptr<ported::FaustProgram> ours;
+  if (board) ours = ported::FaustBoard::of(id, *(ownPoints = std::make_unique<ported::BoardBank>(small)));
+  else ours = ported::FaustStrings::of(id, *(own = std::make_unique<ported::StringBank>(small, pizz ? "pizzicato/strings" : "strings")), pizz);
+  ported::FaustProgram& faust = *ours;
+  int pickups = board ? 2 : 0;
+  if (bank) for (const int k : bank->coilPickup) pickups = std::max(pickups, k + 1);
+  gLate = pickups && !board ? 1 : 0;
+  const int strings = board ? static_cast<int>(points->strings.size()) : bank->strings;
+  const bool thumb = board && points->thumb;
+  Both both{original, faust, pickups, {}, {}, strings};
   const auto all = [&](const auto& f) { f(original), f(faust); };
   const auto profiles = file.numbers("pluck/profile");
   struct Profile {                                       // the same for both
@@ -82,17 +93,19 @@ int main(int argc, char** argv) {
     operator ported::PluckProfile() const { return ported::PluckProfile::from(row); }
   };
   const auto profile = [&](int s) { return Profile{profiles.row(s)}; };
-  const int last = bank.strings - 1;
+  // a slapped bass is struck by the thumb or pulled off the board, with the force of an ordinary pluck
+  const auto pluck = [&](auto& x, int s, double force, double angle) { thumb ? x.slap(s, 2.0 * force) : x.pluck(s, force, angle, profile(s)); };
+  const int last = strings - 1;
   both.run(100);
-  all([&](auto& x) { x.jump(0, 0); x.pluck(0, 2.0, 0.6, profile(0)); });
+  all([&](auto& x) { x.jump(0, 0); pluck(x, 0, 2.0, 0.6); });
   both.run(20000);
   both.report("open string");
-  all([&](auto& x) { x.jump(1, 3.0); x.sway[1] = 0; x.pluck(1, 3.0, 0.9, profile(1)); });
+  all([&](auto& x) { x.jump(1, 3.0); x.sway[1] = 0; pluck(x, 1, 3.0, 0.9); });
   both.run(300);
-  all([&](auto& x) { x.pluck(last, 1.0, -0.9, profile(last)); x.sway[1] = 30; });
+  all([&](auto& x) { pluck(x, last, 1.0, -0.9); x.sway[1] = 30; });
   both.run(20000);
   both.report("three strings, a bend");
-  all([&](auto& x) { x.jump(0, 12.0); x.pluck(0, 4.0, 0.5, profile(0)); });
+  all([&](auto& x) { x.jump(0, 12.0); pluck(x, 0, 4.0, 0.5); });
   both.run(10000);
   both.report("new stop and pluck");
   all([&](auto& x) { x.stop(0, 5.0); });
@@ -101,20 +114,31 @@ int main(int argc, char** argv) {
   all([&](auto& x) { x.stop(0, 14.0); x.pushEnd(0, 0.004, 1e-4, 3e-4, 0.0); });
   both.run(10000);
   both.report("hammered on");
-  all([&](auto& x) { x.pluck(0, 2.0, 0.5, profile(0)); });
+  all([&](auto& x) { pluck(x, 0, 2.0, 0.5); });
   both.run(10000, 17);
   both.report("again, blocks of 17");
   all([&](auto& x) { x.damp(0, 2.0); });
   both.run(10000);
   both.report("damped");
   double nearest = 0.05;
-  all([&](auto& x) { x.jump(1, 0.0); std::printf(" touch %d", x.touch(1, node(x.length(1, 0.0), 3, nearest), 1.0)); x.pluck(1, 3.0, 0.5, profile(1)); });
+  all([&](auto& x) { x.jump(1, 0.0); std::printf(" touch %d", x.touch(1, node(x.length(1, 0.0), 3, nearest), 1.0)); pluck(x, 1, 3.0, 0.5); });
   std::printf("\n");
   both.run(3000);
   both.report("harmonic, the finger on");
   all([&](auto& x) { x.touch(1, 0.0, 0.0); });
   both.run(10000);
   both.report("harmonic, the finger off");
+  if (board) {                                           // a finger that falls on the string, one that leaves it, and the place of a pluck
+    all([&](auto& x) { x.stop(1, 7.0, 0.004); x.pushEnd(1, 0.004, -2e-3, 0.0, 2e-3); });
+    both.run(6000);
+    both.report("a finger falls on it");
+    all([&](auto& x) { x.stop(1, 0.0, 0.004); x.shift(0.006); pluck(x, 2, 5.0, 0.9); x.sway[1] = -20; });
+    both.run(6000);
+    both.report("pulled off, another place");
+    all([&](auto& x) { x.clear(); x.jump(3, 19.0); pluck(x, 3, 6.0, 0.9); });
+    both.run(6000);
+    both.report("cleared, the highest stop");
+  }
   std::printf("motion %g %g  sounding %d %d\n", original.motion(1), faust.motion(1), original.sounding(), faust.sounding());
   if (gFar) std::printf("%d passages differ by more than -60 dB\n", gFar);
   return gFar != 0;

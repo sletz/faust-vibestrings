@@ -36,7 +36,7 @@ def one(args):
     file = HERE / "instruments" / f"{name.removesuffix('_pizz')}.vsinst"
     d = load(file)
     bowed = d["kind"].startswith("bowed") and not pizz
-    rate = int(d["pizzicato/strings/fs" if pizz else "strings/fs"])
+    rate = int(d["pizzicato/strings/fs" if pizz else "board/fs" if d["kind"] == "board" else "strings/fs"])
     off, n = START + int(HELD * rate), START + int(LONG * rate)
     with tempfile.TemporaryDirectory() as folder:
         script, a, b = Path(folder) / "messages.txt", Path(folder) / "a.f64", Path(folder) / "b.npy"

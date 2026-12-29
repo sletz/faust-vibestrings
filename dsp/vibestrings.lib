@@ -11,12 +11,14 @@
 //   solved at every sample;
 // * **a bow**: groups of hairs, side by side over the width of the ribbon, that stick to the
 //   string or slip, on a rosin that the friction warms and softens; the string also twists;
-// * **a body**: its modes (135 to 588 for the acoustic instruments), which all the strings
+// * **a body**: its modes (135 to 749 for the acoustic instruments), which all the strings
 //   drive at the bridge, and which move the end of each of them in return: the strings that
 //   are not played ring too;
 // * **pickups**: the voltage of a coil from the speed of the string over the length of its
 //   magnetic field, then the pots, the tone capacitor and the cable;
-// * **a light finger** on a node, for the harmonics.
+// * **a light finger** on a node, for the harmonics;
+// * **a fingerboard**, under the strings of two of the basses: a string that hits the wood or a
+//   fret is stopped there for a moment.
 //
 // The functions are in these sections:
 //
@@ -29,6 +31,7 @@
 // | play an instrument from a keyboard | `bowed_ui`, `plucked_ui`, `electric_ui`, or `dsp/<instrument>.dsp` |
 // | play it from signals of your own | `bowedPlayer`, `pluckedPlayer`, `electricPlayer` |
 // | write a host that has its own hands | `bowed`, `plucked`, `electric`, with the controls of `dsp/host.lib` |
+// | hear a string hit the fingerboard | `electric` with `slap_bass` or `fretless_bass`; `fretboard` for the strings alone |
 // | put another sound in the body of a violin | `bodyModes` |
 // | put another sound through the electronics of a guitar | `guitarCircuit` |
 //
@@ -42,7 +45,8 @@
 //
 // A string is cut at the point where it is played. What the hand or the bow gives to it leaves on both sides; the nut
 // sends it back filtered, the bridge sends it back with what the body and the other strings add. There is no delay in the bridge: its small
-// linear system is solved at every sample.
+// linear system is solved at every sample. The strings of a slapped or of a fretless bass are not cut there: they are rows of points, above
+// their fingerboard ([fretboard](#vsfretboard)).
 //
 // #### Structure of the library
 //
@@ -55,16 +59,18 @@
 //
 // | Library | Strings | Modes | Sample rate |
 // | --- | --- | --- | --- |
-// | `violin` and `violin_pizz` | 4 | 206 | 96000 Hz |
-// | `viola` and `viola_pizz` | 4 | 253 | 96000 Hz |
-// | `cello` and `cello_pizz` | 4 | 408 | 96000 Hz |
-// | `contrabass` and `contrabass_pizz` | 4 | 588 | 96000 Hz |
+// | `violin` and `violin_pizz` | 4 | 329 | 96000 Hz |
+// | `viola` and `viola_pizz` | 4 | 329 | 96000 Hz |
+// | `cello` and `cello_pizz` | 4 | 555 | 96000 Hz |
+// | `contrabass` and `contrabass_pizz` | 4 | 749 | 96000 Hz |
 // | `classical_guitar` | 6 | 136 | 48000 Hz |
 // | `folk_guitar` | 6 | 135 | 48000 Hz |
 // | `electric_single_coils` | 6 | 4, and 3 pickups | 96000 Hz |
 // | `electric_humbuckers` | 6 | 4, and 2 pickups | 96000 Hz |
 // | `split_coil_bass` | 4 | 4, and 1 pickup | 96000 Hz |
 // | `two_coil_bass` | 4 | 4, and 2 pickups | 96000 Hz |
+// | `slap_bass`, `fretless_bass` | 4, above a fingerboard | 4, and 2 pickups | 96000 Hz |
+// | `slap_bass_light`, `fretless_bass_light` | the same with a third fewer points | 4, and 2 pickups | 48000 Hz |
 //
 // **Each one is for the sample rate in the last column**, `I.rate`: the lengths of the lines, the filters and the modes were computed there.
 // At another rate it plays out of tune. The plugin and the web page run it at its rate and convert the result, as the original does.
@@ -86,7 +92,9 @@
 // | `hit(s)` | 1 at the sample where the finger lets go | plucked |
 // | `force(s)` | N | plucked |
 // | `across(s)`, `along(s)` | the direction of the force: perpendicular to the top, and parallel to it | plucked |
-// | `share(s)` | the part of the force that the nut's side of the string has | plucked |
+// | `share(s)` | the part of the force that the nut's side of the string has | plucked, but not above a fingerboard |
+// | `place(s)` | m from the bridge, where the string is plucked or struck | above a fingerboard |
+// | `bent(s)` | cents, where the vibrato has the pitch when the string is pulled: the finger finds it as it is without | above a fingerboard |
 // | `stiffness(s)`, `exponent(s)`, `crush(s)` | the contact law of the finger, K, p and h of F = K dᵖ (1 + h d′) | plucked |
 // | `depth(s)`, `samples(s)` | m, how far the finger is pressed at first, and how long it takes to slip off | plucked |
 // | `hair(s)` | m, where the bow starts on its hair | bowed |
@@ -96,7 +104,7 @@ declare name "String instruments library";
 declare author "Grame, after VibeStrings by Pemace Electro";
 declare copyright "Copyright (C) 2026 Pemace Electro (VibeStrings), Grame (Faust port)";
 declare license "GPL-3.0-only";
-declare version "0.5.0";
+declare version "0.6.0";
 
 ma = library("maths.lib");
 ba = library("basics.lib");
@@ -532,6 +540,287 @@ with {
     out(i) = speed(i) - rear(i), speed(i) - fore(i), nut(i) + end(i);
 };
 
+//****************************** Internal: a string above its fingerboard ******************************
+// This string is not cut in two waves: it is a row of points, from the stop (0) to the bridge (n), that the board and its frets can stop
+// anywhere. The points are not signals side by side. An `ondemand` block turns once for each of them, and delay lines hold the string between
+// two samples. At turn k the point k comes in; what is done to it goes through short stages, and it leaves at turn k + 5.
+//
+// This runs hundreds of times a sample, so a turn keeps little: all that is the same for every point is worked out before the turns.
+//
+// The speeds that the coils hear, on two axes for each coil. again: the string is pulled aside, or its points go to another grid; then two more
+// passes come before the one of the sample. gain: what a finger that pulls leaves of the vibration. straight: length of the string without its bend
+_board_points(I, s, n, again, gain, pulls, straight, L, tension, stiffness, stopped, hand, rub, rub_place, place, ex, ey, hit, leaving, fade, force, across, along, K, power, crush, depth)
+    = (sample ~ si.bus(3)) : par(j, 3, !), si.bus(2*I.coils)
+with {
+    R = ba.take(s + 1, I.relaxations);
+    dt = 1.0/I.rate;
+    density = ba.take(s + 1, I.density);
+    of_material(r, j) = ba.take(3*(s*I.followed_row + r) + j + 1, I.followed);
+    thumb = ba.take(s + 1, I.thumb);
+    shape(j) = ba.take(j + 1, I.board_shape);
+    // the height of the board, at a part u of its length from the nut: it is hollow
+    surface(u) = 0 - 4*shape(4)*z*(1 - z) with { z = _clip(0, 1, u); };
+
+    // ---- once a sample, from what the last one left: 1 while the thumb is near, then the forces of the string on the bridge
+    sample(near, pull0, pull1)
+        = (total, total, N, n, n', gain, pulls, straight, tension, place,
+           axial, most, unit, held*scale, 2*c2*scale + inner*scale, 1/h, stiffness/(h*h*h), bridge(0), bridge(1),
+           (1 - airy)*scale, inner*scale, c2*scale, ends,
+           select2(rub > 1e-6, -9, cell(rub_at)), 1 - part(rub_at), part(rub_at), rub, point,
+           cell(at), part(at), dt*point*(1 - part(at)), dt*point*part(at), hand, hit, leaving, fade, force, across, along, K, power, crush, depth,
+           foot, (shape(3) - foot)/n, (shape(0) - L)/across_board, h/across_board, min(n - 1, int((L - shape(1))/h)), behind, L, n/L,
+           par(r, R, 0.5*share(r)*(1 - of_material(r, 0))*scale),
+           par(j, I.coils, (int(n - farthest(j)*n/L), int(n - nearest(j)*n/L) + 1)))
+        : ondemand(turns)
+    with {
+        N = n + 6;                                                // turns of a pass
+        // held: a C++ compiler that sees an input read among the turns no longer keeps their state in registers, which doubles the cost
+        ends = (N > 0, ex, ey) : ondemand((_, _));
+        total = N*(1 + 2*again);
+        h = L/n;
+        unit = dt*dt/(density*h*h);
+        c2 = stiffness*unit/(h*h);
+        inner = 2*ba.take(s + 1, I.inner)*dt/(h*h);
+        airy = ba.take(s + 1, I.air)*dt;
+        scale = 1/(1 + airy);
+        point = dt/(density*h);                                   // speed that 1 N gives to a point in a sample
+        share(r) = select2(stopped, of_material(r, 1), of_material(r, 2));
+        held = 1 + sum(r, R, share(r));
+        axial = ba.take(s + 1, I.axial)/(2*h*L);
+        // a string struck again and again can be stretched more than the grid can follow: it stays at the edge of its stability
+        most = 0.99*(1 - 4*c2 - 2*inner)/(held*unit);
+        cell(z) = _clip(0, n - 1, int(z));
+        part(z) = z - cell(z);
+        rub_at = (L - rub_place)/h;
+        at = (L - min(place, select2((hit & thumb) | near, 0.45, 0.6)*L))/h;
+        across_board = shape(0) - shape(1);
+        foot = select2(L > shape(0) - 1e-6, surface((shape(0) - L)/across_board), shape(2));
+        behind = hidden(I.frets) with { hidden(0) = 0; hidden(count) = sum(j, count, (I.fret_place, j : rdtable) > L - 4e-3); };
+        place_of(j, r) = ba.take(j*I.reads + r + 1, I.read_place);
+        farthest(j) = par(r, I.reads, place_of(j, r)) : ba.parallelMax(I.reads);
+        nearest(j) = par(r, I.reads, place_of(j, r)) : ba.parallelMin(I.reads);
+        // the neck, under the end of the string: where it goes, but for what the force of this sample adds (`yields`)
+        bridge(x) = dt*sum(q, I.modes, port(x, q)*((mode(q) : \(v, z).(number(q, 0)*v - number(q, 1)*z)) + number(q, 2)*f(q)));
+        f(q) = port(0, q)*pull0 + port(1, q)*pull1;
+        mode(q) = follow ~ si.bus(2) with { follow(v, z) = u, z + 0.5*dt*(u + v) with { u = number(q, 0)*v - number(q, 1)*z + number(q, 2)*(f(q) + f(q)'); }; };
+    };
+    number(q, j) = ba.take(5*(s*I.modes + q) + j + 1, I.body);
+    port(x, q) = number(q, 3 + x);
+    yields(x, y) = dt*sum(q, I.modes, port(x, q)*number(q, 2)*port(y, q));
+
+    // ---- the turns of a sample. The last inputs are lists: what the string owes to each part of its material, and where each coil hears it
+    turns(total, N, n, before, gain, pulls, straight, tension, place,
+          axial, most, unit, stretched, curved, over, stiff, bridge0, bridge1,
+          kept, inner, stiffened, ex, ey,
+          rub_cell, rub0, rub1, rub, point,
+          cell, part, push0, push1, hand, hit, leaving, fade, force, across, along, K, power, crush, depth,
+          foot, slope, u0, u1, last, behind, L, scale) = _listed(R, \(owed).(_listed(2*I.coils, \(heard).(loop(owed, heard)), 0)), 0)
+    with {
+        longest = 2*I.room - 8;                                   // of the delays: three passes
+        // the turns left in the sample; 1 or 2 when a pass only moves the points; the turn of the pass, then the same but far below 0 if it moves them
+        c = (\(c).(select2(c == 0, c - 1, total - 1))) ~ _;
+        moves = c >= N;
+        kind = select2(moves, 0, select2(c >= 2*N, 2, 1));
+        k = N - 1 - select2(moves, c, c - select2(c >= 2*N, N, 2*N));
+        o = select2(moves, k, -100);
+        inside(q) = (q >= 1) & (q < n);
+
+        // the string as the last sample left it, then as the one before did
+        ago = _clip(0, longest, N - 6);
+        long_ago = _clip(0, longest, 2*N - 6);
+
+        // All that a turn keeps for the next one goes through this one loop: the point it leaves, the next fret, the squares of the steps, and what the
+        // material keeps. faust-rs writes an ondemand block twice if a loop inside this one uses it.
+        loop(owed, heard) = (turn ~ si.bus(4 + 2*R)) : (\(a, b).(par(j, I.coils, coil(j, a - a@(ago + 6), b - b@(ago + 6))))), par(j, 2 + 2*R, !), si.bus(3) : ro.crossNM(2*I.coils, 3)
+        with {
+            turn(T0, T1, next, squares_) = _listed(2*R, \(kept_).(left(kept_)), 0)
+            with {
+                T(0) = T0; T(1) = T1;
+                end(0) = ex; end(1) = ey;
+                left(kept_) = written(0), written(1), reached, squares, par(x, 2, par(r, R, lag(x, r))), (pushed : !, !, _), started(2), started(3)
+                with {
+                    // ---- the string: the point k as the last sample left it, and the point k - 1 as the one before did
+                    now(x, j) = T(x)@(ago + j);
+                    then(x, j) = T(x)@(long_ago + j);
+                    rise(x) = now(x, 1) - now(x, 2);              // from the point k - 2 to the point k - 1
+                    rose(x) = then(x, 1) - then(x, 2);            // the same, a sample ago
+                    curve(x) = select2(inside(k - 1), 0, now(x, 0) - now(x, 1) - rise(x));
+
+                    // what the material still has to follow of the stretch between the points k - 2 and k - 1
+                    lag(x, r) = select2(moves, keep(r)*(kept_of(x, r)@_clip(0, longest, N - 1)) + (rise(x) + rose(x)), moved(2 + R*x + r));
+                    keep(r) = of_material(r, 0);
+                    kept_of(x, r) = ba.take(2*R - (x*R + r), kept_);
+                    followed(x) = sum(r, R, ba.take(R - r, owed)*lag(x, r));
+
+                    // ---- the points that move: a pass writes where they were a sample ago and another where they are, as the ordinary passes do. How far
+                    // back is the point i + 1, i being the last one before the place of the point k - 5, how far this one is from i; the same of the
+                    // point k - 1, then of what the material keeps
+                    found(j) = (moves, kind, k, n, before, pulls) : ondemand(find) : ba.selector(j, 6);
+                    find(kind, k, n, before, pulls) = place(k - 5), place(k - 1), _clip(0, longest, select2(pulls, N + N0 + k - c - 4, N - 2)), cell - c
+                    with {
+                        N = n + 6; N0 = before + 6;
+                        place(m) = _clip(0, longest, select2(kind == 1, N, N0) + N0 + k - i - 7), at - i
+                        with { at = _clip(0, before, m*before/float(n)); i = min(int(at), before - 1); };
+                        cell = _clip(0, before - 1, (k - 1.5)*before/float(n) - 0.5);        // the middle of two points
+                        c = min(int(cell), before - 2);
+                    };
+                    // where the point k - 5 goes, on the two axes, then what the material keeps: what was there, stretched, or what the shape of a slow pull
+                    // leaves, which the first pass gives to the second
+                    moved(j) = (moves, par(x, 2, (T(x)@(found(0) + 1), T(x)@found(0), T(x)@(found(2) + 1), T(x)@found(2))), found(1), found(3), found(5),
+                                k, n, before, gain, pulls, kind, force, across, along, straight, tension, place, par(x, 2, par(r, R, (kept_of(x, r)@(found(4) + 1), kept_of(x, r)@found(4)))))
+                        : ondemand(move) : ba.selector(j, 2 + 2*R);
+                    move(a, b, c, d, a_, b_, c_, d_, f, g, h, k, n, before, gain, pulls, kind, force, across, along, L, tension, place)
+                        = at(a, b, f, k - 5, across), at(a_, b_, f, k - 5, along), par(r, R, stretched(r, at(c, d, g, k - 1, across))), par(r, R, stretched(r, at(c_, d_, g, k - 1, along)))
+                    with {
+                        at(a, b, f, m, direction) = gain*(a + (b - a)*f) + direction*(pulls*pulled*min(m/corner, (n - m)/(n - corner)));
+                        corner = _clip(1, n - 1, n - min(place, 0.45*L)*n/L);
+                        pulled = force*corner*(n - corner)/n*(L/n)/tension;
+                        stretched(r, z, a, b) = select2(pulls, before/float(n)*(a + h*(b - a)), select2(kind == 1, a, 2/(1 - keep(r))*(z - z')));
+                    };
+
+                    // ---- as the sample starts: the tension of the string that is stretched, its force on the bridge, and where this puts its end
+                    started(j) = (o == 0, squares_, T0, T0', T0'', T1, T1', T1'', tension, axial, most, unit, stretched, curved, over, stiff, bridge0, bridge1)
+                        : ondemand(starts) : ba.selector(j, 6);
+                    starts(squares, a, a_, a__, b, b_, b__, tension, axial, most, unit, stretched, curved, over, stiff, bridge0, bridge1)
+                        = c1*stretched + curved, c1, f0, f1, bridge0 + yields(0, 0)*f0 + yields(0, 1)*f1, bridge1 + yields(1, 0)*f0 + yields(1, 1)*f1
+                    with {
+                        pulling = min(most, tension + axial*squares);
+                        c1 = pulling*unit;
+                        f0 = holds(a - a_, a_ - a__); f1 = holds(b - b_, b_ - b__);
+                        holds(d, d_) = 0 - pulling*d*over - stiff*(d - d_);
+                    };
+                    squares = select2(k >= 6, 0, squares_ + step(0)*step(0) + step(1)*step(1)) with { step(x) = written(x) - T(x); };
+
+                    // ---- the string alone: how far the point k - 2 goes
+                    flux(x) = started(0)*rise(x) - inner*rose(x) - started(1)*followed(x);
+                    alone(x) = select2(inside(k - 2), select2(k == 2, started(4 + x), end(x) - now(x, 2)),
+                        kept*(now(x, 2) - then(x, 2)) + flux(x) - flux(x)' - stiffened*(curve(x) + curve(x)''));
+
+                    // ---- a light finger, then the one that plays and the hand that stops the string: each one between two points
+                    rubbed(x) = alone(x)' + select2(o - 3 == rub_cell, select2(o - 4 == rub_cell, 0, rub1), rub0)*((o - 3 == rub_cell, alone(x)', alone(x), rub0, rub1, rub, point) : ondemand(rubs))
+                    with { rubs(a, b, p, q, rub, point) = 0 - point*rub*(p*a + q*b)/(1 + rub*point*(p*p + q*q)); };
+                    played(x) = rubbed(x)' + select2(o - 4 == cell, select2(o - 5 == cell, 0, push1), push0)*(pushed : ba.selector(x, 3));
+                    pushed = (o - 4 == cell, rubbed(0)', rubbed(0), rubbed(1)', rubbed(1), part, hand, point, hit, leaving, fade, force, across, along, K, power, crush, depth) : ondemand(plays)
+                    with { plays(a, a_, b, b_, part, hand, point) = _on_board(I, thumb, ((1 - part)*a + part*a_)*I.rate, ((1 - part)*b + part*b_)*I.rate, hand, point*_width(part)); };
+
+                    // ---- of the point k - 5: the frets, then the board, that push it back and rub it
+                    q = o - 5;
+                    place_of(x) = now(x, 5) + played(x)';
+                    up = place_of(0) + fretted(I.frets);
+                    // the hollow of the board is left for the few points that come that low
+                    low = up + foot + q*slope + I.fret_height;
+                    dents = (low < 0) & (q >= 1) & (q <= last);
+                    dented(x) = select2(dents, 0, ((dents, low, q, u0, u1, played(1)') : ondemand(dent) : ba.selector(x, 2)));
+                    dent(low, q, u0, u1, way) = push, 0 - min(abs(way), I.board_friction*push)*select2(way > 0, -1, 1)
+                    with {
+                        push = hardness*max(0, 0 - (low + 4*shape(4)*u*(1 - u)));
+                        u = max(0, u0 + q*u1);
+                        hardness = z/(1 + z) with { z = I.board_hardness*dt*dt/density; };
+                    };
+                    fretted(0) = 0;
+                    fretted(count) = here*(1 - part)*push + here'*part*push with { here = (q == next) & (o > 0); push = meet(count) : !, _, !; part = meet(count) : !, !, _; };
+                    reached = found_next(I.frets) with { found_next(0) = 0; found_next(count) = meet(count) : _, !, !; };
+                    // the fret that was next, then where the one after it is
+                    meet(count) = ((o == 0) | (q == next), o == 0, place_of(0), now(0, 4) + played(0), behind, L, n, foot, point) : ondemand(meets)
+                    with {
+                        meets(first, a, b, behind, L, n, foot, point) = select2(j < count, -100, int(x)), (1 - first)*give*max(0, deep)/(1 + give*_width(part)), part
+                        with {
+                            j = (\(z).(select2(first, z + 1, behind))) ~ _;
+                            fret = I.fret_place, min(j, count - 1) : rdtable;
+                            x = (L - fret)*n/L;
+                            part = (x - int(x))';
+                            room = max(0, foot + (shape(3) - foot)*x/n - surface((shape(0) - fret)/(shape(0) - shape(1))))';
+                            give = I.fret_hardness*dt*point;
+                            deep = 0 - (room + (1 - part)*a + part*b);
+                        };
+                    };
+                    written(0) = select2(moves, up + dented(0), moved(0));
+                    written(1) = select2(moves, place_of(1) + dented(1), moved(1));
+                };
+            };
+            // ---- the coils: the speed at each of their places, between two points. a, b: how far the point k - 5 went
+            coil(j, a, b) = ((o - 5 >= first) & (o - 5 <= ba.take(2*(I.coils - j) - 1, heard)), o - 5, first, a, b, n, scale) : ondemand(window)
+            with {
+                first = ba.take(2*(I.coils - j), heard);
+                window(q, first, a, b, n, scale) = (a*g : + ~ *(q != first)), (b*g : + ~ *(q != first))
+                with { g = sum(r, I.reads, ba.take(j*I.reads + r + 1, I.read_share)*max(0, 1 - abs(n - q - scale*ba.take(j*I.reads + r + 1, I.read_place)))); };
+            };
+        };
+    };
+};
+_width(part) = (1 - part)*(1 - part) + part*part;
+// `count` more inputs, given to f as a list, the last one first
+_listed(0, f, list) = f(list);
+_listed(count, f, list) = \(x).(_listed(count - 1, f, (x, list)));
+
+// the force of the finger that lets go or of the thumb, with the hand that stops the string: N, on two axes, then 1 while the thumb is near.
+// a, b: speeds of the string there without them; m: speed that 1 N gives in a sample
+_on_board(I, 0, a, b, hand, m, hit, leaving, fade, force, across, along, K, p, h, e0) = open*(across*f - hand*a), open*(along*f - hand*b), 0
+with { open = 1/(1 + hand*m); f = _contact(hit, leaving, a*across + b*along, open, 1/m, fade, K, p, h, e0); };
+_on_board(I, 1, a, b, hand, m, hit, leaving, fade, force, across, along, K, p, h, e0) = 0 - open*(f + hand*a), 0 - open*hand*b, near
+with {
+    // thrown straight at the board, with a mass: it comes back alone
+    open = 1/(1 + hand*m);
+    H = 0.5/ma.SR;
+    give = open*m + 2*H/I.thumb_mass;
+    f = (fly ~ si.bus(4)) : !, !, !, !, _;
+    near = (fly ~ si.bus(4)) : !, !, !, _, !;
+    fly(e_, u_, v_, on_) = e + H*(x + u), x, w, on*((w >= 0) | (e + H*(x + u) >= -1e-3)), f
+    with {
+        e = select2(hit, e_, 0); u = select2(hit, u_, 0); v = select2(hit, v_, force); on = (on_ > 0) | hit;
+        gap = v + open*a;
+        f = (on, e + H*u, gap, give, K, p, h) : ondemand(solve) : *(on);
+        x = gap - give*f;
+        w = v - f*2*H/I.thumb_mass;
+    };
+    // F = K d^p (1 + h u), u = gap - give F, d = d0 + H u: Newton from 0 goes up to the solution
+    solve(d0, gap, give, K, p, h) = 0 : seq(i, 12, newton)
+    with {
+        newton(f) = max(0, f + (law - f)/(1 + give*slope))
+        with {
+            u = gap - give*f; d = max(0, d0 + H*u); rate = max(0, 1 + h*u);
+            root = K*pow(d, p - 1);
+            law = root*d*rate;
+            slope = root*(p*H*rate + d*h)*(rate > 0);
+        };
+    };
+};
+
+// cents: above the open string; ex, ey: m, where the finger has the end of the string
+_board_string(I, C, s, cents, ex, ey) = (sample ~ _) : (!, energy) : _, (par(j, I.coils, pickupFlux(law(j, 0), law(j, 1), law(j, 2), law(j, 3), law(j, 4))) : _matrix(I.pickups, I.coils, \(p, j).(ba.take(j + 1, I.coil_pickup) == p)))
+with {
+    law(j, n) = ba.take(5*(s*I.coils + j) + n + 1, I.coil_law);
+    // 0 for a string that sleeps
+    energy = _, si.bus(2*I.coils) <: (_, _, _, par(j, 2*I.coils - 2, !) : moves), (!, si.bus(2*I.coils))
+    with { moves(awake, a, b) = awake*(a*a + b*b : si.smooth(ba.tau2pole(0.02)))*2*L/sqrt(g(1)/ba.take(s + 1, I.density))*I.rate; };
+    g(j) = I.grids, int(5*(s*I.sets + set) + j) : rdtable;
+    set = C.set(s);
+    n = int(g(0));
+    L = long(cents);
+    long(cents) = (1 - part)*length(place) + part*length(place + 1)
+    with {
+        at = _clip(0, g(4), (cents - g(3))/25);
+        place = int(min(at, g(4) - 1));
+        part = at - place;
+        length(k) = I.grid_lengths, int((s*I.sets + set)*I.grid_row) + k : rdtable;
+    };
+    hit = C.hit(s);
+    pulls = hit & (ba.take(s + 1, I.thumb) == 0);
+    // a hand or a finger that lands; a new pull lifts them
+    lands(resistance) = (\(y).(z + _approach(_landing)*(resistance - z) with { z = y*(1 - pulls); })) ~ _;
+    fade = _since(hit)/C.samples(s);
+    // the string sleeps once its coils have heard nothing for a while
+    sample(loudest) = awake, speeds : (_, (si.bus(2*I.coils) <: (par(j, 2*I.coils, abs) : ba.parallelMax(2*I.coils)), si.bus(2*I.coils))) : ro.cross(2), si.bus(2*I.coils)
+    with {
+        awake = _since(hit | (loudest > 2e-5)) < 2048;
+        again = pulls | (awake > awake') | (set != set');
+        gain = awake'*select2(pulls, 1, 0.3);
+        speeds = (awake, n, again, gain, pulls, long(cents - C.bent(s)), L, g(1), g(2), cents > 1 + (I.cents, s*I.stops : rdtable), lands(C.damp(s)), lands(C.touch(s)), C.touch_place(s),
+                  C.place(s), ex, ey, hit, fade < 1, fade, C.force(s), C.across(s), C.along(s), C.stiffness(s), C.exponent(s), C.crush(s), C.depth(s))
+            : ondemand(_board_points(I, s)) : par(j, 2*I.coils, *(awake*I.rate));
+    };
+};
+
 //==============================Strings and bodies========================================
 //
 // All the strings of an instrument on its body. The hands are outside: they set the controls of `C`, and the inputs.
@@ -602,6 +891,44 @@ with {
     one(s) = \(lx, ly, rx, ry, qx, qy, nx, ny, bend, ex, ey).(_string(I, C, s, lx, ly, rx, ry, qx, qy, nx, ny, bend, ex, ey));
 };
 
+//----------------`(vs.)fretboard`--------------------------------
+// The strings of an electric bass above their fingerboard, with frets or without: a slapped or a fretless bass. A string that hits the board or a fret
+// is stopped there for a moment, which no delay line can do: these strings are computed point by point, 79 to 318 of them, on two axes. faust-rs only.
+//
+// The outputs are the energy of each string, then the voltages of the pickups. A string that no pickup hears any more is not computed until its next note.
+//
+// Each string has three inputs: its pitch in cents above the open string, with the correction of the stop (`I.cents`), and the place where the
+// finger has its end, in m, towards the board and along it (0, 0).
+//
+// It is by far the heaviest function of the library: a string that rings takes about 0.25 of a core of an Apple M5, compiled to C++, and nothing
+// once it is silent. The `_light` numbers, for 48000 Hz, take a third of that; what the sound loses is in docs/port.md.
+//
+// #### Usage
+//
+// ```
+// si.bus(3*I.strings) : fretboard(I, C) : si.bus(I.strings), si.bus(I.pickups)
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, `slap_bass` or `fretless_bass`, or one of their `_light` versions
+// * `C`: the controls, see [The controls of a program](#the-controls-of-a-program-c)
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// slapBass = library("slap_bass.lib");
+// plucks = vs.keyPlucks(slapBass, 40, 100, 1);
+// fretboard_test = par(s, slapBass.strings, (plucks.f.pitch(s), 0, 0)) : vs.fretboard(slapBass, plucks);
+// ```
+//------------------------------------------------------------
+declare fretboard author "Grame, after VibeStrings by Pemace Electro";
+declare fretboard license "GPL-3.0-only";
+fretboard(I, C) = par(s, S, _board_string(I, C, s))
+    : route(S*(1 + P), S + P, par(s, S, ((1 + P)*s + 1, s + 1), par(p, P, ((1 + P)*s + p + 2, S + p + 1))))
+with { S = I.strings; P = I.pickups; };
+
 //----------------`(vs.)electric`--------------------------------
 // The strings of an electric guitar or bass, its pickups and its circuit: the voltage on its cable, the energy of each string, then
 // the voltage of each pickup before the circuit. faust-rs only.
@@ -632,8 +959,14 @@ with {
 //------------------------------------------------------------
 declare electric author "Grame, after VibeStrings by Pemace Electro";
 declare electric license "GPL-3.0-only";
-electric(I, C, K) = plucked(I, C) : !, si.bus(I.strings), (si.bus(I.pickups) <: guitarCircuit(I, K), si.bus(I.pickups)) : front
-with { front = si.bus(I.strings + 1 + I.pickups) <: ba.selector(I.strings, I.strings + 1 + I.pickups), (si.bus(I.strings), !, si.bus(I.pickups)); };
+electric(I, C, K) = strings(I.board) : si.bus(I.strings), (si.bus(I.pickups) <: guitarCircuit(I, K), si.bus(I.pickups)) : front
+with {
+    strings(0) = plucked(I, C) : !, si.bus(I.strings + I.pickups);
+    // a string that sleeps gives an exact 0: the circuit would then never leave the subnormal numbers, which are slow
+    strings(1) = fretboard(I, C) : si.bus(I.strings), par(p, I.pickups, +(1e-20));
+    front = si.bus(I.strings + 1 + I.pickups) <: ba.selector(I.strings, I.strings + 1 + I.pickups), (si.bus(I.strings), !, si.bus(I.pickups));
+};
+
 //****************************** Internal: a bow ******************************
 // The hair touches the string over a few samples. Under it the waves go through 2c + 1 cells, one a place, that move with the bow; outside,
 // they lie in tables that nothing moves. cells(k) of the waves towards the bridge starts on the nut's side, of the others on the bridge's.
@@ -875,8 +1208,10 @@ _finger(I, key, gate, landing) = environment {
         new = target != target';
         glide(y) = _ramp(_seconds(new), 0, ba.sAndH(new, y), landing, target);
     };
-    // samples to add to the delay for so many cents above the open string
-    delay(s, cents) = (1 - part)*table(place) + part*table(place + 1)
+    // what a string wants to know of its pitch: samples to add to the delay for so many cents above the open string; for points, the cents
+    delay = delay_of(I.board);
+    delay_of(1, s, cents) = cents;
+    delay_of(0, s, cents) = (1 - part)*table(place) + part*table(place + 1)
     with {
         v(j) = _value(I, s, set(s), j);
         table(k) = I.bends, int(v(9)) + k : rdtable;
@@ -952,6 +1287,8 @@ keyPlucks(I, key, velocity, gate) = environment {
     damp(s) = I.pluck_damping*_ever(f.on(s))*(1 - f.on(s));
     touch(s) = 0;
     touch_place(s) = 0;
+    place(s) = ba.take(s + 1, I.pluck_place);
+    bent(s) = 0;
 };
 _strings_of(I, C, bend) = par(s, I.strings, (C.f.delay(s, C.f.pitch(s) + 100*bend), 0, 0));
 
@@ -1175,7 +1512,7 @@ with {
         tone = hslider("h:[2]guitar/[1]tone", 1, 0, 1, 0.001) : fade;
         selected(k) = I.position_pickups, position*I.pickups + k : rdtable : _smoothed(0.01);
         position = hslider("h:[2]guitar/[2]pickup switch", I.usual_position, 0, I.positions - 1, 1) : int;
-        level(k) = 1;
+        level(k) = ba.take(k + 1, I.usual_level);
         fade = _smoothed(0.005);
     };
 };

@@ -1,5 +1,5 @@
 // The instruments of the page (web/wasm) against the engine of the plugin, compiled for this machine: the phrase of each, in its hall.
-//   node tests/compare_page.mjs build/render
+//   node tests/compare_page.mjs build/render [build/render_light name ...]      the instruments of the second one, in its order
 // Plucked strings must be the same, to the 16 bits of the file. The strokes too at first; then two compilers do not round alike, and hair that
 // sticks and slips sets them apart (docs/port.md): their level must stay the same.
 // SPDX-License-Identifier: GPL-3.0-only
@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { open } from "../web/strings-wasm.js";
 
-const RATE = 48000, BLOCK = 128, VIBRATO = 3;
+const RATE = 48000, BLOCK = 128;
+const [render, renderLight, ...light] = process.argv.slice(2);
 const instruments = JSON.parse(readFileSync(new URL("../web/instruments.json", import.meta.url)));
 const names = (Array.isArray(instruments) ? instruments : instruments.instruments).map((x) => x.id);
 const folder = mkdtempSync(join(tmpdir(), "strings-"));
@@ -17,12 +18,11 @@ const db = (x) => 10 * Math.log10(x + 1e-20);
 let bad = 0;
 names.forEach((name, number) => {
   const file = join(folder, `${name}.wav`);
-  const vibrato = number < 4 ? 0.5 : 0;                 // the bowed ones come first
-  execFileSync(process.argv[2], [String(number), file, `block=${BLOCK}`, "seconds=8", `${VIBRATO}=${vibrato}`]);
+  const [tool, index] = light.includes(name) ? [renderLight, light.indexOf(name)] : [render, number];
+  execFileSync(tool, [String(index), file, `block=${BLOCK}`, "seconds=8"]);
   const wav = readFileSync(file), native = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2);
   const page = open(readFileSync(new URL(`../web/wasm/${name}.wasm`, import.meta.url)));
   page.start(RATE);
-  page.set(VIBRATO, vibrato);
   page.demo(1);
   const blocks = Math.min(Math.floor(native.length / 2 / BLOCK), 8 * RATE / BLOCK);
   let first = 0, most = 0, high = 0, a = 0, b = 0;

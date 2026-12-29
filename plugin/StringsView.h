@@ -63,11 +63,13 @@ public:
         using namespace view;
         if (!selected || selected->GetChosenItemIdx() < 0) return;
         const int index = selected->GetChosenItemIdx();
-        const bool family = instrument(index)->bowed() != now->bowed();
+        const auto next = instrument(index);
+        const bool family = next->bowed() != now->bowed();
         give(kPlayed, index);
         give(kArticulation, 0);
         give(kSwitch, 0);
-        if (family) give(kVibrato, instrument(index)->bowed() ? 50 : 0);
+        if (family) give(kVibrato, 100 * usualOf(kVibrato, *next));
+        for (int k : {kBridgeLevel, kNeckLevel}) give(k, 100 * usualOf(k, *next));
     }
 
 private:
@@ -157,7 +159,7 @@ private:
         const auto place = [&](double stop) { return left + (right - left) * float(1 - std::pow(2., -stop / 12)); };
         g.FillRoundRect(panel, neck, 6);
         g.FillRect(board, {left, neck.T, place(now->bowed() ? 28 : 20), neck.B});
-        if (!now->bowed()) for (int k = 1; k <= 20; ++k) g.FillRect(line, {place(k) - 1, neck.T, place(k) + .5f, neck.B});
+        if (now->file().number("pluck/fretted") != 0.) for (int k = 1; k <= 20; ++k) g.FillRect(line, {place(k) - 1, neck.T, place(k) + .5f, neck.B});
         g.FillRect(gold, {left - 3, neck.T, left, neck.B});
         g.FillRect(gold, {right, neck.T, right + 4, neck.B});
         static const char *names[] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};

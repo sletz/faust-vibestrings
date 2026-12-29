@@ -13,12 +13,14 @@ by Pemace Electro, whose equations it follows:
   solved at every sample;
 * **a bow**: groups of hairs, side by side over the width of the ribbon, that stick to the
   string or slip, on a rosin that the friction warms and softens; the string also twists;
-* **a body**: its modes (135 to 588 for the acoustic instruments), which all the strings
+* **a body**: its modes (135 to 749 for the acoustic instruments), which all the strings
   drive at the bridge, and which move the end of each of them in return: the strings that
   are not played ring too;
 * **pickups**: the voltage of a coil from the speed of the string over the length of its
   magnetic field, then the pots, the tone capacitor and the cable;
-* **a light finger** on a node, for the harmonics.
+* **a light finger** on a node, for the harmonics;
+* **a fingerboard**, under the strings of two of the basses: a string that hits the wood or a
+  fret is stopped there for a moment.
 
 The functions are in these sections:
 
@@ -31,6 +33,7 @@ The functions are in these sections:
 | play an instrument from a keyboard | `bowed_ui`, `plucked_ui`, `electric_ui`, or `dsp/<instrument>.dsp` |
 | play it from signals of your own | `bowedPlayer`, `pluckedPlayer`, `electricPlayer` |
 | write a host that has its own hands | `bowed`, `plucked`, `electric`, with the controls of `dsp/host.lib` |
+| hear a string hit the fingerboard | `electric` with `slap_bass` or `fretless_bass`; `fretboard` for the strings alone |
 | put another sound in the body of a violin | `bodyModes` |
 | put another sound through the electronics of a guitar | `guitarCircuit` |
 
@@ -44,7 +47,8 @@ Each box shows the numbers of the instrument, or the controls, that it reads.
 
 A string is cut at the point where it is played. What the hand or the bow gives to it leaves on both sides; the nut
 sends it back filtered, the bridge sends it back with what the body and the other strings add. There is no delay in the bridge: its small
-linear system is solved at every sample.
+linear system is solved at every sample. The strings of a slapped or of a fretless bass are not cut there: they are rows of points, above
+their fingerboard ([fretboard](#vsfretboard)).
 
 #### Structure of the library
 
@@ -57,16 +61,18 @@ The first parameter of most functions is a library of numbers, `dsp/<instrument>
 
 | Library | Strings | Modes | Sample rate |
 | --- | --- | --- | --- |
-| `violin` and `violin_pizz` | 4 | 206 | 96000 Hz |
-| `viola` and `viola_pizz` | 4 | 253 | 96000 Hz |
-| `cello` and `cello_pizz` | 4 | 408 | 96000 Hz |
-| `contrabass` and `contrabass_pizz` | 4 | 588 | 96000 Hz |
+| `violin` and `violin_pizz` | 4 | 329 | 96000 Hz |
+| `viola` and `viola_pizz` | 4 | 329 | 96000 Hz |
+| `cello` and `cello_pizz` | 4 | 555 | 96000 Hz |
+| `contrabass` and `contrabass_pizz` | 4 | 749 | 96000 Hz |
 | `classical_guitar` | 6 | 136 | 48000 Hz |
 | `folk_guitar` | 6 | 135 | 48000 Hz |
 | `electric_single_coils` | 6 | 4, and 3 pickups | 96000 Hz |
 | `electric_humbuckers` | 6 | 4, and 2 pickups | 96000 Hz |
 | `split_coil_bass` | 4 | 4, and 1 pickup | 96000 Hz |
 | `two_coil_bass` | 4 | 4, and 2 pickups | 96000 Hz |
+| `slap_bass`, `fretless_bass` | 4, above a fingerboard | 4, and 2 pickups | 96000 Hz |
+| `slap_bass_light`, `fretless_bass_light` | the same with a third fewer points | 4, and 2 pickups | 48000 Hz |
 
 **Each one is for the sample rate in the last column**, `I.rate`: the lengths of the lines, the filters and the modes were computed there.
 At another rate it plays out of tune. The plugin and the web page run it at its rate and convert the result, as the original does.
@@ -88,7 +94,9 @@ delay alone gives the pitch, with a correction for each stop (`I.cents`).
 | `hit(s)` | 1 at the sample where the finger lets go | plucked |
 | `force(s)` | N | plucked |
 | `across(s)`, `along(s)` | the direction of the force: perpendicular to the top, and parallel to it | plucked |
-| `share(s)` | the part of the force that the nut's side of the string has | plucked |
+| `share(s)` | the part of the force that the nut's side of the string has | plucked, but not above a fingerboard |
+| `place(s)` | m from the bridge, where the string is plucked or struck | above a fingerboard |
+| `bent(s)` | cents, where the vibrato has the pitch when the string is pulled: the finger finds it as it is without | above a fingerboard |
 | `stiffness(s)`, `exponent(s)`, `crush(s)` | the contact law of the finger, K, p and h of F = K dᵖ (1 + h d′) | plucked |
 | `depth(s)`, `samples(s)` | m, how far the finger is pressed at first, and how long it takes to slip off | plucked |
 | `hair(s)` | m, where the bow starts on its hair | bowed |
@@ -280,6 +288,41 @@ vs = library("vibestrings.lib");
 guitar = library("classical_guitar.lib");
 plucks = vs.keyPlucks(guitar, 52, 100, 1);
 plucked_test = par(s, guitar.strings, (0, 0, 0)) : vs.plucked(guitar, plucks);
+```
+
+---
+
+### `(vs.)fretboard`
+
+The strings of an electric bass above their fingerboard, with frets or without: a slapped or a fretless bass. A string that hits the board or a fret
+is stopped there for a moment, which no delay line can do: these strings are computed point by point, 79 to 318 of them, on two axes. faust-rs only.
+
+The outputs are the energy of each string, then the voltages of the pickups. A string that no pickup hears any more is not computed until its next note.
+
+Each string has three inputs: its pitch in cents above the open string, with the correction of the stop (`I.cents`), and the place where the
+finger has its end, in m, towards the board and along it (0, 0).
+
+It is by far the heaviest function of the library: a string that rings takes about 0.25 of a core of an Apple M5, compiled to C++, and nothing
+once it is silent. The `_light` numbers, for 48000 Hz, take a third of that; what the sound loses is in docs/port.md.
+
+#### Usage
+
+```faust
+si.bus(3*I.strings) : fretboard(I, C) : si.bus(I.strings), si.bus(I.pickups)
+```
+
+Where:
+
+* `I`: the numbers of the instrument, `slap_bass` or `fretless_bass`, or one of their `_light` versions
+* `C`: the controls, see [The controls of a program](#the-controls-of-a-program-c)
+
+#### Test
+
+```faust
+vs = library("vibestrings.lib");
+slapBass = library("slap_bass.lib");
+plucks = vs.keyPlucks(slapBass, 40, 100, 1);
+fretboard_test = par(s, slapBass.strings, (plucks.f.pitch(s), 0, 0)) : vs.fretboard(slapBass, plucks);
 ```
 
 ---

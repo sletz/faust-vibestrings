@@ -480,6 +480,74 @@
           "rate": 96000
         }
       }
+    },
+    {
+      "dsp": "dsp/slap_bass.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "28,35,43,43~46,55"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/fretless_bass.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "28,35,43,43~46,55"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
     }
   ],
   "options": {

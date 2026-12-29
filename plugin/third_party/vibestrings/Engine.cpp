@@ -100,9 +100,10 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file, bool withMute
     for (int k = 0; k < static_cast<int>(std::size(kControls)); ++k)
       if (x == kControls[k]) controls.push_back(static_cast<Control>(k));
   });
-  if (kind != "plucked" && kind != "bowed") throw std::runtime_error("this engine does not play this kind of instrument");
+  if (kind != "plucked" && kind != "board" && kind != "bowed") throw std::runtime_error("this engine does not play this kind of instrument");
   pluck_ = std::make_unique<PluckStyle>(f);
-  if (kind == "bowed") {
+  if (kind == "board") board_ = std::make_unique<BoardBank>(f);
+  else if (kind == "bowed") {
     bow_ = std::make_unique<BowStyle>(f);
     on_ = withMute && mutes();
     strings_ = std::make_unique<StringBank>(f, "strings");
@@ -145,8 +146,9 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file, bool withMute
 }
 
 std::unique_ptr<Voice> Instrument::voice(Schedule& schedule) const {
-  if (!bow_) return std::make_unique<Plucked>(*pluck_, FaustStrings::of(id, *strings_, false), schedule);
-  auto finger = std::make_unique<Plucked>(*pluck_, FaustStrings::of(id, *pizzicato_, true, on_), schedule);
+  if (board_) return std::make_unique<Plucked>(*pluck_, FaustBoard::of(id, *board_), board_->thumb, schedule);
+  if (!bow_) return std::make_unique<Plucked>(*pluck_, FaustStrings::of(id, *strings_, false), false, schedule);
+  auto finger = std::make_unique<Plucked>(*pluck_, FaustStrings::of(id, *pizzicato_, true, on_), false, schedule);
   return std::make_unique<Bowed>(*bow_, *strings_, FaustStrings::of(id, *strings_, false, on_), std::move(finger), schedule);
 }
 

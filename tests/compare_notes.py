@@ -7,6 +7,8 @@ The plucked strings follow the original sample by sample, up to the length of th
 (docs/port.md); hair that sticks and slips does not let two computations agree for long, so a phrase is compared by what is heard: for each
 note its level, its level in octave bands, and its pitch. The original is also compared with itself, played a little harder (velocity 101
 instead of 100), to say what a difference is worth.
+
+NAME_light, a bass of the page, is compared with the whole one of the original: this says what its strings at 48 kHz lose, and has no bound.
 """
 import subprocess
 import sys
@@ -98,14 +100,14 @@ def heard(x, f0):
 
 
 def compare(name, original, port, folder):
-    path = Path(folder) / "instruments" / f"{name}.vsinst"
+    path = Path(folder) / "instruments" / f"{name.removesuffix('_light')}.vsinst"
     d = load(path)
     messages, notes = phrase(d)
     a = play(original, path, messages, ("1", "1"))
     b = play(port, HERE / "instruments" / f"{name}.vsinst", messages)
     c = play(original, path, phrase(d, 1)[0], ("1", "1"))
     n = min(len(a), len(b), len(c))
-    lines, all_ = [], []
+    lines, all_, bands = [], [], []
     for what, t0, t1, f0 in notes:
         t1 = min(t1, n)
         x, y, z = a[t0:t1], b[t0:t1], c[t0:t1]
@@ -114,14 +116,17 @@ def compare(name, original, port, folder):
         seen = b0 > -30
         off = np.array([[l1 - l0, np.abs(b1 - b0)[seen].max(), p1 - p0], [l2 - l0, np.abs(b2 - b0)[seen].max(), p2 - p0]])
         all_.append(np.abs(off))
+        bands.append(np.abs(b1 + l1 - b0 - l0))
         lines.append(f"  {what:32s} difference {same:6.1f} dB   level {off[0, 0]:+6.2f} dB  bands {off[0, 1]:5.2f} dB  pitch {off[0, 2]:+6.1f} cents"
                      f"   (original a little harder: {off[1, 0]:+5.2f} {off[1, 1]:5.2f} {off[1, 2]:+5.1f})")
+    if name.endswith("_light"):
+        lines.append("  half of the notes within, by octave: " + ", ".join(f"{f:.0f} Hz {x:.1f} dB" for f, x in zip(BANDS, np.median(bands, axis=0))))
     return name, lines, np.array(all_)
 
 
 def main():
     original, port, folder, *names = sys.argv[1:]
-    names = names or [p.stem for p in sorted((HERE / "instruments").glob("*.vsinst"))]
+    names = names or [p.stem for p in sorted((HERE / "instruments").glob("*.vsinst")) if not p.stem.endswith("_light")]
     with ThreadPoolExecutor(4) as pool:
         bad = []
         for name, lines, off in pool.map(lambda x: compare(x, original, port, folder), names):
@@ -129,7 +134,7 @@ def main():
             worst, usual = off.max(axis=0), np.median(off, axis=0)
             print(f"  half of the notes within: level {usual[0, 0]:.3f} dB, bands {usual[0, 1]:.3f} dB, pitch {usual[0, 2]:.2f} cents; "
                   f"of the original against itself {usual[1, 0]:.3f}, {usual[1, 1]:.3f}, {usual[1, 2]:.2f}")
-            if (usual[0] > (0.3, 1.0, 1.0)).any():
+            if (usual[0] > (0.3, 1.0, 1.0)).any() and not name.endswith("_light"):
                 bad.append(name)
             print(f"  worst: level {worst[0, 0]:.2f} dB, bands {worst[0, 1]:.2f} dB, pitch {worst[0, 2]:.1f} cents; "
                   f"of the original against itself {worst[1, 0]:.2f}, {worst[1, 1]:.2f}, {worst[1, 2]:.1f}\n")

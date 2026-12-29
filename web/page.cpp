@@ -28,7 +28,7 @@ extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void vs_start(double rate) {
   host = std::make_unique<StringsHost>();
-  host->set(kVibrato, instrument(0)->bowed() ? 0.5 : 0.0);
+  for (int k : {kVibrato, kBridgeLevel, kNeckLevel}) host->set(k, usualOf(k, *instrument(0)));
   host->prepare(rate, kBlock);
 }
 EMSCRIPTEN_KEEPALIVE void vs_set(int setting, double value) {
@@ -66,11 +66,18 @@ EMSCRIPTEN_KEEPALIVE const char* vs_describe() {
   std::vector<std::string> articulations;
   for (const auto a : x->articulations) articulations.push_back(vibestrings::nameOf(a));
   const auto tuning = x->file().integers("pluck/tuning");
+  std::string usual;                                    // [setting, value] where the instrument has its own
+  for (int k = 0; k < kSettings; ++k)
+    if (const double value = usualOf(k, *x); value != rangeOf(k).usual) {
+      char text[60];
+      std::snprintf(text, sizeof text, "%s[%d,%g]", usual.empty() ? "" : ",", k, value);
+      usual += text;
+    }
   s = "{\"name\":\"" + x->name + "\",\"low\":" + std::to_string(x->lowest) + ",\"high\":" + std::to_string(x->highest) + ",\"tuning\":[";
   for (std::size_t k = 0; k < tuning.size(); ++k) s += (k ? "," : "") + std::to_string(static_cast<int>(tuning[k]));
-  s += "],\"bowed\":" + std::to_string(x->bowed()) + ",\"electric\":" + std::to_string(x->electric) + ",\"mute\":" + std::to_string(x->muted() != nullptr) +
+  s += "],\"bowed\":" + std::to_string(x->bowed()) + ",\"fretted\":" + std::to_string(x->file().number("pluck/fretted") != 0.0) + ",\"electric\":" + std::to_string(x->electric) + ",\"mute\":" + std::to_string(x->muted() != nullptr) +
        ",\"blend\":" + std::to_string(x->electric && x->circuit.blendPot > 0.0) + ",\"articulations\":" + list(articulations) + ",\"positions\":" + list(x->positions) +
-       ",\"first\":" + std::to_string(vibestrings::MidiMap(*x).firstSwitch) + ",\"phrase\":\"" + phrase(0).title + "\"}";
+       ",\"usual\":[" + usual + "],\"first\":" + std::to_string(vibestrings::MidiMap(*x).firstSwitch) + ",\"phrase\":\"" + phrase(0).title + "\"}";
   return s.c_str();
 }
 

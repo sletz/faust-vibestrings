@@ -1,12 +1,12 @@
 # Faust VibeStrings
 
-Ten physically modelled string instruments, bowed, plucked and electric, as a Faust library, a plugin and a web page.
+Twelve physically modelled string instruments, bowed, plucked and electric, as a Faust library, a plugin and a web page.
 No sample is played: every string is computed, with the finger, the pick or the bow that moves it, the body or the
 pickups that make it heard, and the hall around it.
 
 This is the Faust port of [VibeStrings](https://github.com/pemaceelectro-cmd/vibestrings) by Pemace Electro (C++ and
-Python, GPL-3.0), at the commit of [`reference/UPSTREAM_COMMIT`](reference/UPSTREAM_COMMIT). The strings, the bodies,
-the pickups, the circuits and the halls are Faust; in the plugin and on the page, the hands that choose a string, a
+Python, GPL-3.0), version 0.2.0, at the commit of [`reference/UPSTREAM_COMMIT`](reference/UPSTREAM_COMMIT). The strings,
+the bodies, the pickups, the circuits and the halls are Faust; in the plugin and on the page, the hands that choose a string, a
 finger and a bow stroke are those of the original, in C++.
 
 **[Play it in the browser](https://sletz.github.io/faust-vibestrings/)** ·
@@ -28,11 +28,11 @@ finger and a bow stroke are those of the original, in C++.
 | | |
 | --- | --- |
 | [`dsp/vibestrings.lib`](dsp/vibestrings.lib) | the library, prefix `vs`: plucked, electric and bowed strings, bodies, pickups, circuit, players |
-| `dsp/violin.dsp` … `dsp/two_coil_bass.dsp` | fourteen instruments to play in any Faust host: the ten, and the pizzicato of the four bowed ones |
-| `dsp/violin.lib` … `dsp/two_coil_bass.lib` | their numbers, written by [`scripts/gen_instruments.py`](scripts/gen_instruments.py) from the files of VibeStrings |
+| `dsp/violin.dsp` … `dsp/fretless_bass.dsp` | sixteen instruments to play in any Faust host: the twelve, and the pizzicato of the four bowed ones |
+| `dsp/violin.lib` … `dsp/fretless_bass.lib` | their numbers, written by [`scripts/gen_instruments.py`](scripts/gen_instruments.py) from the files of VibeStrings |
 | `dsp/*_host.dsp`, `dsp/host.lib` | the programs that the plugin and the page host |
 | [`dsp/room.dsp`](dsp/room.dsp), `dsp/roomreverb.lib` | four halls and seven microphone arrays, on the library of [Faust VibeReverb](https://github.com/sletz/faust-vibereverb) |
-| [`instruments/`](instruments) | the files of the ten instruments, as VibeStrings has them |
+| [`instruments/`](instruments) | the files of the twelve instruments, as VibeStrings has them |
 | [`plugin/`](plugin) | the host and the iPlug2 plugin: standalone, VST3, CLAP, Audio Unit |
 | [`web/`](web) | the page and its AudioWorklet |
 
@@ -44,11 +44,17 @@ finger and a bow stroke are those of the original, in C++.
 | Electric guitar, humbuckers | pick, fingers | two pickups, volume, tone |
 | Electric bass, split coil | fingers, pick | one split pickup, volume, tone |
 | Electric bass, two coils | fingers, pick | two pickups blended, tone |
+| Electric bass, slap | thumb, and a finger that pops the high strings | two pickups blended, tone |
+| Electric bass, fretless | fingers | two pickups blended, tone |
 
 A string is a pair of delay lines on each side of the contact point, on two axes, with the stiffness and the losses of
 the real one. A finger or a pick is a spring that slips off; a bow is several groups of hairs that stick and slip on
 warm rosin. The energy of the string raises its pitch. All the strings meet at the bridge with the modes of the body,
 in one system solved at each sample: a string that is not played rings with the others.
+
+The strings of the slapped and of the fretless bass really hit the wood and the frets, which delay lines cannot do. Each
+one is a row of 79 to 318 points, computed one after the other, with the board under them. They cost much more
+([how much](#what-it-costs)), and the page plays them in a [lighter version](docs/port.md#the-two-basses-of-the-page).
 
 ## The library
 
@@ -62,7 +68,7 @@ process = vs.bowed_ui(library("violin.lib"));
 
 The strings need [faust-rs](https://github.com/grame-cncm/faust-rs): their contact runs in `ondemand`. The pickups and
 the circuit also compile with the C++ `faust`. The programs run at the rate of their numbers: 96 kHz, 48 kHz for the
-classical guitar. Every function is documented in [docs/vibestrings.md](docs/vibestrings.md); `make check-lib` compiles
+two acoustic guitars. Every function is documented in [docs/vibestrings.md](docs/vibestrings.md); `make check-lib` compiles
 and runs what the documentation shows.
 
 ## The plugin
@@ -95,7 +101,7 @@ the macOS plugins, and publishes a release for each tag `vX.Y.Z`.
 
 ## The web page
 
-`make web-serve` serves it on <http://127.0.0.1:8090/web/>; the compiled programs are in the repository. It plays from
+`make web-serve` serves it on <http://127.0.0.1:8091/web/>; the compiled programs are in the repository. It plays from
 the mouse, a touch screen, the computer keyboard, or a MIDI keyboard once *MIDI* is clicked (Chrome, Edge, Firefox).
 
 ## Checked against the original
@@ -105,29 +111,42 @@ the mouse, a touch screen, the computer keyboard, or a MIDI keyboard once *MIDI*
 | | The difference with the original |
 | --- | --- |
 | Plucked strings, note by note | -77 dB at worst, -210 dB on an open string |
-| Bowed strings, the first 10 ms | -93 dB at worst, but for a bow that glides ([why](docs/port.md#what-differs)) |
-| Whole phrases, plucked | within 0.03 dB of level and 0.1 cent, 4.5 cents on one note |
-| Whole phrases, bowed | half of the notes within 0.02 dB and 0.1 cent; single notes up to 1.7 dB and 62 cents |
+| Bowed strings, the first 10 ms | -109 dB at worst, but for one passage of the violin (-73 dB) where the original is as far from itself, and for a bow that glides ([why](docs/port.md#what-differs)) |
+| Whole phrases, plucked | within 0.03 dB of level and 0.2 cent, but for two harmonics (2.3 and 4.5 cents) |
+| Whole phrases, bowed | half of the notes within 0.01 dB and 0.1 cent; single notes up to 3.2 dB, and 147 cents on one harmonic of the double bass |
 | Circuit of the electric instruments | 0.14 dB up to 6 kHz, 1.5 dB at 15 kHz |
-| Programs in Faust alone against the C++ hands | -234 dB plucked, -70 dB bowed |
-| Page against plugin | -76 dB at worst, except the violin and the cello, whose level stays within 0.02 dB |
+| Programs in Faust alone against the C++ hands | -151 dB for the slapped bass, -227 dB for the other plucked strings, -57 dB bowed |
+| Page against plugin | -76 dB at worst, except the violin and the cello, whose level stays within 0.02 dB; the two basses of the page have [strings of their own](docs/port.md#the-two-basses-of-the-page) |
 
 Hair that sticks and slips is chaotic: two computations that differ in their last bit drift apart, and the original
 differs from itself as much when it is played a little harder. [docs/port.md](docs/port.md) says how this was measured.
 The reference is the original with three corrections, described there too: without them, its double bass plays with
 delay lines too short for its lowest notes, and changes by up to 7 dB.
 
-On one core of an Apple M5, without the hall, the plugin's engine takes 0.03 (classical guitar) to 0.16 (double bass)
-of the time it plays; the hall adds about 0.08.
-
-`make check-robust` runs [faustcheck](https://github.com/grame-cncm/faustcheck) on the fourteen instruments: controls at
+`make check-robust` runs [faustcheck](https://github.com/grame-cncm/faustcheck) on the sixteen instruments: controls at
 their bounds and jumping between them, clicks, second `init`, one minute held, single against double precision, pitch.
 The deviations accepted are in `tests/*-baseline.json`, each with its reason.
 
+## What it costs
+
+The share of one core of an Apple M5, open strings held, without the hall, which adds about 0.08:
+
+| | Plugin | Web page |
+| --- | ---: | ---: |
+| Classical guitar to double bass | 0.03 to 0.20 | |
+| Slapped or fretless bass, one string rings | 0.27 | 0.35 |
+| two strings | 0.5 | 0.5 |
+| four strings | 1.0 | 0.85 |
+
+**Four strings of the slapped or of the fretless bass that ring together take a whole core of the plugin**: let the others
+be damped, as a bass player does, or expect clicks on a slower computer. VibeStrings, in C++, takes 0.18, 0.35 and 0.64 on
+one core, and can share its strings between two. A string that is silent costs nothing. The page computes the strings of
+these two basses at 48 kHz instead of 96: at 96 kHz it would need 2.1 cores for four strings.
+
 ## Not ported
 
-- Of the instruments of VibeStrings: the grand piano, the harpsichord, the fretless and the slap bass, the guitar with a
-  sustainer, and the ensembles (sections of several players).
+- Of the instruments of VibeStrings: the grand piano, the harpsichord, the guitar with a sustainer, and the ensembles
+  (sections of several players).
 - Its own code for the hall, replaced by that of Faust VibeReverb.
 - Its editor, its document format and its Python tools: `scripts/gen_instruments.py` reads its instrument files.
 

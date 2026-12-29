@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
   StringsHost host;
   int number = std::atoi(argv[1]);
   host.set(kPlayed, number);
-  host.set(kVibrato, instrument(number)->bowed() ? 0.5 : 0.0);
+  for (int k : {kVibrato, kBridgeLevel, kNeckLevel}) host.set(k, usualOf(k, *instrument(number)));
   for (int k = 3; k < argc; ++k)
     if (const char* at = std::strchr(argv[k], '=')) {
       if (!std::strncmp(argv[k], "block=", 6)) block = std::min(kMost, std::max(1, std::atoi(at + 1)));

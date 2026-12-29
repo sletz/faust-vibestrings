@@ -3,6 +3,7 @@
 
 rate = 96000;  // Hz, the sample rate of these numbers
 strings = 4;
+board = 0;  // the strings are waves
 sets = 6;  // of coefficients, along each string
 step = 4;  // semitones of a set
 size = 2048;  // of the lines
@@ -1018,6 +1019,7 @@ cable = 4.7e-10;  // F
 amplifier = 1000000;  // ohm
 positions = 1;  // of the switch: split
 usual_position = 0;
+usual_level = (1);  // of each pickup
 // [position, pickup]: 1 if it is heard
 position_pickups = waveform{1};
 tuning = (28, 33, 38, 43);  // MIDI keys of the open strings

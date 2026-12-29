@@ -54,6 +54,23 @@ private:
   ArrayView<std::int64_t> bendFirst_, bendCount_;
 };
 
+/// The same of the strings above a fingerboard, which are computed point by point: a stop has no lines, and any place can be touched.
+struct BoardBank {
+  explicit BoardBank(const InstrumentFile& file);
+  int setOf(double stop) const { return std::min(sets - 1, stop < 0.5 ? 0 : 1 + static_cast<int>((stop - 0.5) / step)); }
+  /// Cents that put a stop in tune by ear.
+  double offset(int string, double stop) const { return between(cents, string, stop); }
+
+  int strings = 0, sets = 0, step = 4;
+  std::vector<int> reach;
+  std::vector<double> openLength, impedance, density;
+  double fs = 0.0, pluckPlace = 0.0;
+  bool thumb = false;                        // slap: the thumb on the lower half of the strings, a finger on the others
+
+private:
+  ArrayView<double> cents;                   // [string, stop]
+};
+
 /// What there is to see of the strings: semitones of each finger, how much each string moves (0 to 1, 50 dB), and the speed of the bow on it.
 struct Shown {
   int strings = 0;
@@ -76,6 +93,10 @@ public:
   /// The stopped end is moved by so many metres. lifted: height it falls from.
   virtual void pushEnd(int s, double seconds, double across, double along, double lifted) = 0;
   virtual void pluck(int s, double force, double angle, const PluckProfile& profile) = 0;
+  /// The next plucks are so many metres farther from the bridge: only for strings that are computed point by point.
+  virtual void shift(double) {}
+  /// A slapped bass: the thumb strikes the lower half of its strings, a finger pulls the others off the board and lets go. force: N, of an ordinary pluck.
+  virtual void slap(int, double) {}
   virtual void damp(int s, double resistance) = 0;
   /// How much a string moves: N, the pull of a finger that would give waves of this size.
   virtual double motion(int) const { return 0.0; }

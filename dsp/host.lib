@@ -15,6 +15,8 @@ controls(I) = environment {
     damp(s) = nentry("h:string %s/damp", 0, 0, 10000, 0.0001);
     touch(s) = nentry("h:string %s/touch", 0, 0, 1000, 0.0001);
     touch_place(s) = nentry("h:string %s/touch place", 0, -10000, 10000, 0.0001);
+    place(s) = nentry("h:string %s/place", 0.1, 0, 1, 0.0001);
+    bent(s) = nentry("h:string %s/bent", 0, -10000, 10000, 0.0001);
 };
 
 // of strings under a bow

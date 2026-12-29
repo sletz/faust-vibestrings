@@ -28,6 +28,8 @@ struct Range {
   double low, high, step, usual;
 };
 const Range& rangeOf(int setting);
+/// The value of a setting when this instrument is chosen: the vibrato of the plucked ones and the levels of the pickups are theirs.
+double usualOf(int setting, const vs::Instrument& instrument);
 inline constexpr const char* kHalls[] = {"Off", "Small room", "Chamber hall", "Concert hall", "Church"};
 inline constexpr const char* kArrays[] = {"A/B", "X/Y", "ORTF", "NOS", "Blumlein", "Decca tree", "Mid-side"};
 

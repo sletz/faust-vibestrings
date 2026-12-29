@@ -1,6 +1,6 @@
 # The port
 
-What of VibeStrings became Faust, how the two were compared, and what differs. The commit of the original is that of
+What of VibeStrings became Faust, how the two were compared, and what differs. The original is VibeStrings 0.2.0, at the commit of
 [`reference/UPSTREAM_COMMIT`](../reference/UPSTREAM_COMMIT).
 
 ## What became Faust
@@ -8,6 +8,7 @@ What of VibeStrings became Faust, how the two were compared, and what differs. T
 | VibeStrings, C++ | Here |
 | --- | --- |
 | `StringKernel.cpp`: delay lines, dispersion, losses, tension, light finger, pickups | `plucked`, `electric`, `bowed` and `pickupFlux` of [`vibestrings.lib`](../dsp/vibestrings.lib) |
+| `BoardKernel.cpp`: a string that hits its fingerboard or its frets, point by point | `fretboard`, and `electric` on it |
 | `Contact.h`: finger, pick, hair of the bow | the same functions; the contact is solved in `ondemand`, only while there is one |
 | the modes of the body and the bridge | `bodyModes`, and the bridge inside `plucked` and `bowed` |
 | `Electrics.h`: the circuit of the guitar | `guitarCircuit`, with `wdmodels.lib` |
@@ -17,7 +18,7 @@ What of VibeStrings became Faust, how the two were compared, and what differs. T
 | `*.vsinst`: the numbers of the instruments | the same files in [`instruments/`](../instruments), and the libraries `dsp/<instrument>.lib` made from them |
 
 The hands decide a few times a second: they stay in C++. A smaller hand is also written in Faust (`keyPlucks`,
-`bowedPlayer`, `pluckedPlayer`, `electricPlayer`) for the fourteen programs that play alone. It plays one note at a time,
+`bowedPlayer`, `pluckedPlayer`, `electricPlayer`) for the sixteen programs that play alone. It plays one note at a time,
 on the string that the original would choose, while the others ring; arco sustain or pizzicato, with a regular vibrato.
 
 ## How it was compared
@@ -41,14 +42,24 @@ original against itself, played with a velocity of 101 instead of 100:
 
 | Largest change on one note of the phrases | Port against original | Original against itself |
 | --- | ---: | ---: |
-| Bowed: level | 1.7 dB | 3.8 dB |
-| Bowed: one octave band | 13 dB | 18 dB |
-| Bowed: pitch | 62 cents | 85 cents |
+| Bowed: level | 3.2 dB | 5.7 dB |
+| Bowed: one octave band | 13 dB | 13 dB |
+| Bowed: pitch | 147 cents | 63 cents |
 | Plucked: level | 0.03 dB | 0.4 dB |
 | Plucked: one octave band | 0.12 dB | 0.3 dB |
 | Plucked: pitch | 4.5 cents | 270 cents |
+| Slapped and fretless basses: level | 0.01 dB | 14 dB |
+| Slapped and fretless basses: one octave band | 0.04 dB | 20 dB |
+| Slapped and fretless basses: pitch | 2.3 cents | 187 cents |
 
-Half of the notes of every instrument are within 0.03 dB, 0.12 dB and 0.2 cent of the original.
+Half of the notes of every instrument are within 0.01 dB, 0.04 dB and 0.1 cent of the original. The 147 cents are those of
+one note, a harmonic of the double bass under the bow, whose pitch is unsteady: it moves by 28 cents when the original is
+played a little harder. The next note in this column is 23 cents, a harmonic too.
+
+`parity-bow` also gives the bow of the original one part in 10^14 more force, and prints how far this moves it. In one
+passage, just after a finger lands six semitones higher on the violin, it moves by -76 dB in 10 ms (-72 dB for one part in
+10^15, -73 dB for 10^13), and the port differs by -73 dB. There the bound is not -80 dB, but what the original does to
+itself, and 6 dB more. Everywhere else the first 10 ms agree to -109 dB, but for the bow that glides (below).
 
 ## The reference is corrected
 
@@ -67,11 +78,45 @@ Half of the notes of every instrument are within 0.03 dB, 0.12 dB and 0.2 cent o
 
 The first is a defect of the original, which longer lines correct. The second is hardly heard.
 
+## Strings above a fingerboard
+
+A slapped string and that of a fretless bass hit the wood and the frets, anywhere along their length. `BoardKernel.cpp`
+computes them as a row of 79 to 318 points, on two axes, which the port follows point by point (`fretboard`):
+
+- An `ondemand` block turns once for each point and 6 times more, inside one sample. The points of now and of the last two
+  samples are in delay lines of that block, read a fixed number of turns back; the stages that come one after the other in
+  the original (the string, the finger or the thumb, the board and the frets, the pickups) run side by side, each one point
+  behind the one before.
+- What is the same for every point is worked out once a sample, in an outer `ondemand` block, and what is rare (a new stop,
+  a contact) in inner ones.
+- A string that its pickups have not heard for 2048 samples sleeps until its next note.
+
+The two strings are the same to -196 dB (fretless) and -114 dB (slapped) after all the calls of `parity-strings`. The port
+takes 1.5 times the time of the original on one core: 31 cycles for a point of the string.
+
+## The two basses of the page
+
+In WebAssembly the same strings take twice as long, and a browser could not play two of them together. The page has the
+instruments `slap_bass_light` and `fretless_bass_light`: their strings are computed at 48 kHz, with 47 to 217 points, for a
+third of the work. [`scripts/light_basses.py`](../scripts/light_basses.py) makes them with the code by which VibeStrings
+chooses its points and its losses, after it has found the files of VibeStrings again at 96 kHz. `parity-strings` compares
+them with VibeStrings playing the same strings at 48 kHz: -67 dB at worst, -187 dB for the fretless bass.
+
+Against the whole basses, half of the notes of `parity-notes` are within:
+
+| | Level | Pitch | Octave bands up to 500 Hz | from 1 to 8 kHz |
+| --- | ---: | ---: | ---: | ---: |
+| Fretless | 0.2 dB | 2 cents | 0.4 dB | 2.4 to 6.4 dB |
+| Slapped | 0.4 dB | 5 cents | 1.1 to 2.7 dB | 1.6 to 3.3 dB |
+
+The original slapped bass, played a little harder, differs from itself by 1.9 dB in one of its bands. The harmonics lose
+more: those of the fretless bass, 27 dB under its other notes in the original, are 10 to 15 dB weaker still.
+
 ## What differs
 
 - **A bow that goes to another place glides there.** The contact point of a sounding string moves from one place to the
   other; in the original it jumps. When the stop rises by 14 semitones under the bow, the first 10 ms differ (-5 dB at
-  worst); for smaller intervals they do not (-93 dB).
+  worst); for smaller intervals they do not.
 - **The circuit** is made of wave digital elements, by the trapezoidal rule at the rate of the strings (96 kHz); the
   original has its exact response. The two are within 0.14 dB up to 6 kHz; the port is 0.45 dB lower at most at 10 kHz,
   1.5 dB at 15 kHz. In exchange, the knobs move without computing anything again.
@@ -79,7 +124,8 @@ The first is a defect of the original, which longer lines correct. The second is
 - **Two events on one string closer than the length of its line**: the string follows the last one only.
 - **The halls** are those of Faust VibeReverb, with the dimensions, the materials and the microphones of the original. The
   reverberation times are within 7 %; the levels are equal at 500 Hz and within 2 dB in the other bands.
-- **The rate** is that of the numbers of each instrument, 96 kHz, or 48 kHz for the classical guitar: the hosts convert.
+- **The rate** is that of the numbers of each instrument: 96 kHz, or 48 kHz for the acoustic guitars and the two basses of the page. The hosts
+  convert.
 
 ## What the tests found in the port
 
@@ -89,3 +135,4 @@ Corrected before the first version, and still tested:
   now moves by decades, in 10 ms, and it is as quiet as the original's (`faustcheck clicks`).
 - The bow of the players in Faust turned one sample too early (`parity-players`).
 - A constant bow force of exactly 0 divided by 0.
+- Once a string above a fingerboard slept, the circuit went on for ever with subnormal numbers (`faustcheck long`).

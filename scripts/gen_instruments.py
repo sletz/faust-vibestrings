@@ -4,7 +4,8 @@ of VibeStrings.
 
     gen_instruments.py VIBESTRINGS [name ...]
 
-VIBESTRINGS: a checkout of VibeStrings at the commit of reference/UPSTREAM_COMMIT. Needs numpy.
+VIBESTRINGS: a checkout of VibeStrings at the commit of reference/UPSTREAM_COMMIT. Needs numpy. The files of the `_light` basses are those
+that light_basses.py has put in build/light.
 
 Every number is the one of the original, printed so that it parses back to the same double. Two things are computed here:
 - the 2 x strings ports of the bridge move in r directions only (3 for the violins, 2 for the acoustic guitars, 1 for the electric
@@ -30,11 +31,16 @@ PROGRAMS = {
     "classical_guitar": ("classical_guitar", "strings"), "folk_guitar": ("folk_guitar", "strings"),
     "electric_single_coils": ("electric_single_coils", "strings"), "electric_humbuckers": ("electric_humbuckers", "strings"),
     "split_coil_bass": ("split_coil_bass", "strings"), "two_coil_bass": ("two_coil_bass", "strings"),
+    "slap_bass": ("slap_bass", "board"), "fretless_bass": ("fretless_bass", "board"),
+    "slap_bass_light": ("slap_bass_light", "board"), "fretless_bass_light": ("fretless_bass_light", "board"),      # by light_basses.py
 }
+# What performance/slap.py and exciters/slap.py say of the hand, and Strings.cpp after them: the thumb is on the lower half of the strings
+THUMB = {"speed": 0.6, "place": 0.255, "mass": 0.030, "law": (1.6e6, 1.5, 0.3)}      # m/s per N of an ordinary pluck, m, kg
+POP = {"force": 3.0, "place": 0.215, "law": (6.0e5, 2.0, 1.0), "slip": 0.25e-3 / 0.40}      # N per N; the others as those of a pluck
 
 
 # What the strings of the engine have in dsp/, and the filters of the resampler, which it can compute
-STRINGS = re.compile(r"(^|/)(body/.*|set/(ap_|loss|torsion|hair_share|far_delay|stretch|read_).*|bow/.*|resample/.*|read_(string|pickup)|line_size|square_size|axes)$")
+STRINGS = re.compile(r"(^|/)(body/.*|set/(ap_|loss|torsion|hair_share|far_delay|stretch|read_).*|bow/.*|resample/.*|read_(string|pickup)|line_size|square_size|axes)$|^board/(\d+/.*|keep|name|hardness|friction|fret_\w+|axes)$")
 
 
 def hands(d, path):
@@ -126,6 +132,102 @@ def player(d, n, bowed):
                   scalar("bow_longest", p("longest"), "s, of a stroke"), scalar("vibrato_cents", p("vibrato_cents")), scalar("vibrato_rate", p("vibrato_rate"), "Hz")]
 
 
+def circuit(d):
+    c = lambda k: d[f"circuit/{k}"]
+    out = [listed("coil_resistance", c("coil")[:, 0], "ohm"), listed("coil_inductance", c("coil")[:, 1], "H"),
+           listed("coil_capacitance", c("coil")[:, 2], "F"), listed("coil_eddy", c("coil")[:, 3], "ohm"), scalar("volume_pot", c("volume_pot"), "ohm"),
+           scalar("tone_pot", c("tone_pot"), "ohm"), scalar("tone_capacitor", c("tone_capacitor"), "F"), scalar("blend_pot", c("blend_pot"), "ohm, 0: none"),
+           scalar("cable", c("cable"), "F"), scalar("amplifier", c("amplifier"), "ohm")]
+    places = c("position_selected")
+    usual = [k for k, x in enumerate(places) if (x == c("selected")).all()]
+    return out + [scalar("positions", len(places), "of the switch: " + ", ".join(c("positions").split("\n"))), scalar("usual_position", usual[0]), listed("usual_level", c("levels"), "of each pickup"),
+                  wave("position_pickups", places, "[position, pickup]: 1 if it is heard")]
+
+
+def write(name, out, what):
+    path = HERE / "dsp" / f"{name}.lib"
+    path.write_text("".join(out))
+    print(f"{path.name}: {path.stat().st_size // 1024} kB, {what}")
+
+
+def board(name, d):
+    """An electric bass whose strings are computed point by point, above their fingerboard."""
+    n = lambda k: d[f"board/{k}"]
+    physics, sets = n("physics"), len(n("first_stop"))
+    strings, each = len(physics), range(len(physics))
+    grid = lambda s, k, what: n(f"{s}/grid/{k}/{what}")
+    out = [f"// {d['name']}: the numbers of VibeStrings for vibestrings.lib.\n"
+           "// Written by scripts/gen_instruments.py: do not edit. SPDX-License-Identifier: GPL-3.0-only\n\n"]
+    out += [scalar("rate", n("fs"), "Hz, the sample rate of these numbers"), scalar("strings", strings), scalar("board", 1, "the strings are points above a fingerboard"),
+            scalar("sets", sets, "of coefficients, along each string"), scalar("step", n("stops_per_set"), "semitones of a set")]
+    out += [listed("impedance", physics[:, 2], "kg/s"), listed("reach", n("reach"), "semitones"), listed("lengths", physics[:, 0], "m, open strings")]
+    out += [listed("density", physics[:, 4], "kg/m"), listed("axial", physics[:, 5], "N, the tension that a stretch gives")]
+    for what, note in (("air", "1/s, losses in the air"), ("inner", "m2/s, losses in the string")):
+        assert all(grid(s, k, what) == grid(s, 0, what) for s in each for k in range(sets))
+        out.append(listed(what, [grid(s, 0, what) for s in each], note))
+    most = max(len(grid(s, k, "cents")) for s in each for k in range(sets))
+    lengths, rows = np.zeros((strings, sets, most)), np.zeros((strings, sets, 5))
+    for s in each:
+        for k in range(sets):
+            cents, x = grid(s, k, "cents"), grid(s, k, "lengths")
+            assert np.allclose(np.diff(cents), 25.0)
+            lengths[s, k] = np.pad(x, (0, most - len(x)), mode="edge")
+            rows[s, k] = grid(s, k, "cells"), grid(s, k, "tension"), grid(s, k, "stiffness"), cents[0], len(x) - 1
+    room = 1 << int(np.ceil(np.log2(rows[:, :, 0].max() + 8)))
+    out += [scalar("room", room, "of the points of a string"), wave("grids", rows, "[string, set, 5]: cells, tension (N), stiffness (N m2), cents of the first length, how many follow"),
+            scalar("grid_row", most), wave("grid_lengths", lengths, "[string, set, length]: m, every 25 cents")]
+    # what the material follows late: only the relaxations that count for this string
+    keep, followed, counts = n("keep"), [], []
+    for s in each:
+        share = grid(s, 0, "share")
+        assert all((grid(s, k, "share") == share).all() for k in range(sets))
+        used = [r for r in range(len(keep)) if share[:, r].any()]
+        counts.append(len(used))
+        followed.append([(keep[r], share[0, r], share[1, r]) for r in used])
+    wide = max(counts)
+    out += [listed("relaxations", counts, "of the material of each string"), scalar("followed_row", wide),
+            listed("followed", [x + [(0, 0, 0)] * (wide - len(x)) for x in followed], "[string, relaxation, 3]: what it keeps at each sample, its share of the tension, open and stopped")]
+    shapes = np.array([n(f"{s}/board") for s in each])
+    assert (shapes == shapes[0]).all()
+    out += [listed("board_shape", shapes[0], "m: length of the open strings, end of the board from the bridge, height at the nut and at the bridge, hollow"),
+            scalar("board_hardness", n("hardness"), "N/m2"), scalar("board_friction", n("friction")), scalar("fret_hardness", n("fret_hardness"), "N/m"),
+            scalar("fret_height", n("fret_height"), "m")]
+    frets = [n(f"{s}/frets") for s in each]
+    assert all((x == frets[0]).all() and (np.diff(x) < 0).all() for x in frets)
+    out += [scalar("frets", len(frets[0]))] + ([wave("fret_place", frets[0], "m from the bridge")] if len(frets[0]) else [])
+    modes = len(n("0/body/cv"))
+    out += [scalar("modes", modes, "of the neck, under each string"),
+            listed("body", [np.column_stack([n(f"{s}/body/{k}") for k in ("cv", "cq", "cf")] + [n(f"{s}/body/ports")]) for s in each], "[string, mode, 5]: cv, cq, cf, shares of the two axes")]
+    owners = [n(f"{s}/read_pickup") for s in each]
+    assert all((x == owners[0]).all() for x in owners)
+    share, place, law = n("0/read_share"), n("0/read_place"), np.stack([n(f"{s}/read_law") for s in each])
+    assert all((n(f"{s}/read_share") == share).all() and (n(f"{s}/read_place") == place).all() for s in each)
+    coils = len(owners[0])
+    per = [np.flatnonzero(share[:, 0] == j) for j in range(coils)]
+    assert len({len(x) for x in per}) == 1
+    out += [scalar("pickups", d["circuit/coil"].shape[0]), scalar("coils", coils, "that hear each string"), listed("coil_pickup", owners[0], "of the coils of a string"),
+            listed("coil_law", law, "[string, coil, 5]: strength, length, radius squared, distance, side"), scalar("reads", len(per[0]), "places where a coil hears a string"),
+            listed("read_place", [place[x] for x in per], "[coil, read]: m from the bridge"), listed("read_share", [share[x, 1] for x in per], "[coil, read]")]
+    out.append(scalar("gain", float(d["gain"])))
+    out += circuit(d)
+    # the hand: a thumb strikes the lower half of the strings of a slapped bass, a finger pulls the others
+    p = lambda k: d[f"pluck/{k}"]
+    slapped = float(p("slapped")) != 0
+    thumb = [slapped and 2 * s < strings for s in each]
+    force, laws = p("force").copy(), p("profile")[:, :3].copy()
+    slip, places = p("profile")[:, 3] / p("profile")[:, 4], np.full(strings, float(p("place")))
+    for s in each if slapped else ():
+        force[s] *= THUMB["speed"] if thumb[s] else POP["force"]
+        laws[s] = THUMB["law"] if thumb[s] else POP["law"]
+        slip[s], places[s] = POP["slip"], (THUMB if thumb[s] else POP)["place"]
+    d = dict(d, **{"pluck/force": force, "pluck/angle": np.array(0.0 if slapped else float(p("angle"))),
+                   "pluck/profile": np.column_stack([laws, slip, np.ones(strings), np.zeros(strings)])})
+    out += player(d, n, False)
+    out += [listed("pluck_place", places, "m from the bridge"), listed("thumb", thumb, "1 for a string that the thumb strikes: its force is a speed, m/s"),
+            scalar("thumb_mass", THUMB["mass"], "kg"), scalar("stops", n("cents").shape[1]), wave("cents", n("cents"), "[string, stop]: what puts each stop in tune")]
+    write(name, out, f"{strings} strings of {int(rows[:, :, 0].min())} to {int(rows[:, :, 0].max())} points")
+
+
 def program(name, d, prefix):
     n = lambda k: d[f"{prefix}/{k}"]
     physics, fs = n("physics"), float(n("fs"))
@@ -133,8 +235,8 @@ def program(name, d, prefix):
     sets, step = len(n("first_stop")), int(n("stops_per_set"))
     out = [f"// {d['name']}{', plucked' if prefix.startswith('pizz') else ''}: the numbers of VibeStrings for vibestrings.lib.\n"
            "// Written by scripts/gen_instruments.py: do not edit. SPDX-License-Identifier: GPL-3.0-only\n\n"]
-    out += [scalar("rate", fs, "Hz, the sample rate of these numbers"), scalar("strings", strings), scalar("sets", sets, "of coefficients, along each string"),
-            scalar("step", step, "semitones of a set")]
+    out += [scalar("rate", fs, "Hz, the sample rate of these numbers"), scalar("strings", strings), scalar("board", 0, "the strings are waves"),
+            scalar("sets", sets, "of coefficients, along each string"), scalar("step", step, "semitones of a set")]
     line = int(n("line_size"))
     size = 1 << int(np.ceil(np.log2(line + 8)))
     out += [scalar("size", size, "of the lines"), scalar("window", 1 << int(np.ceil(np.log2(int(n("square_size")) + 1))), "of the tension")]
@@ -239,27 +341,17 @@ def program(name, d, prefix):
                 wave("coil_first", first[:, order].T, "[string, coil, set]: samples from the contact point towards the bridge"),
                 wave("coil_weight", w[:, order, :width].transpose(1, 0, 2), "[string, coil, set, sample]"),
                 wave("coil_held", stay, "[string, coil, set, sample + 1, 2]: what a string that was held has in the window so many samples later, under the contact point and beyond")]
-        c = lambda k: d[f"circuit/{k}"]
-        out += [listed("coil_resistance", c("coil")[:, 0], "ohm"), listed("coil_inductance", c("coil")[:, 1], "H"),
-                listed("coil_capacitance", c("coil")[:, 2], "F"), listed("coil_eddy", c("coil")[:, 3], "ohm"), scalar("volume_pot", c("volume_pot"), "ohm"),
-                scalar("tone_pot", c("tone_pot"), "ohm"), scalar("tone_capacitor", c("tone_capacitor"), "F"), scalar("blend_pot", c("blend_pot"), "ohm, 0: none"),
-                scalar("cable", c("cable"), "F"), scalar("amplifier", c("amplifier"), "ohm")]
-        places = c("position_selected")
-        usual = [k for k, x in enumerate(places) if (x == c("selected")).all()]
-        out += [scalar("positions", len(places), "of the switch: " + ", ".join(c("positions").split("\n"))), scalar("usual_position", usual[0]),
-                wave("position_pickups", places, "[position, pickup]: 1 if it is heard")]
+        out += circuit(d)
     out += player(d, n, prefix == "strings" and d["kind"].startswith("bowed"))
-    path = HERE / "dsp" / f"{name}.lib"
-    path.write_text("".join(out))
-    print(f"{path.name}: {path.stat().st_size // 1024} kB, {strings} strings, {len(bodies[0][1])} modes, {r} directions, {at} values a set")
+    write(name, out, f"{strings} strings, {len(bodies[0][1])} modes, {r} directions, {at} values a set")
 
 
 def main():
     folder = Path(sys.argv[1]) / "instruments"
     for name in sys.argv[2:] or PROGRAMS:
         source, prefix = PROGRAMS[name]
-        d = load(folder / f"{source}.vsinst")
-        program(name, d, prefix)
+        d = load((HERE / "build/light" if source.endswith("_light") else folder) / f"{source}.vsinst")
+        board(name, d) if prefix == "board" else program(name, d, prefix)
         if name == source:
             hands(d, HERE / "instruments" / f"{name}.vsinst")
 

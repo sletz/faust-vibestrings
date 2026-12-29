@@ -88,4 +88,27 @@ double StringBank::delay(int s, int k, double cents) const {
 
 double StringBank::place(int s, int k, double metres) const { return set(k, s).dist - metres / spacing(s, k); }
 
+// --- strings above a fingerboard
+
+BoardBank::BoardBank(const InstrumentFile& file) {
+  const auto number = [&](const std::string& name) { return file.number("board/" + name); };
+  const auto physics = need(file.numbers("board/physics"), "physics");
+  const auto reaches = need(file.integers("board/reach"), "reach");
+  strings = static_cast<int>(physics.shape(0));
+  sets = static_cast<int>(need(file.integers("board/first_stop"), "first_stop").size());
+  if (strings < 1 || strings > kMostStrings || sets < 1) throw std::runtime_error("the file has strings that this engine does not play");
+  step = static_cast<int>(number("stops_per_set"));
+  fs = number("fs");
+  pluckPlace = file.number("pluck/place");
+  thumb = file.number("pluck/slapped") != 0.0;
+  cents = need(file.numbers("board/cents"), "cents");
+  if (cents.shape(0) != physics.shape(0)) throw std::runtime_error("the file has strings that this engine does not play");
+  for (int s = 0; s < strings; ++s) {
+    reach.push_back(static_cast<int>(reaches[static_cast<std::size_t>(s)]));
+    openLength.push_back(physics(s, 0));
+    impedance.push_back(physics(s, 2));
+    density.push_back(physics(s, 4));
+  }
+}
+
 }  // namespace vibestrings
