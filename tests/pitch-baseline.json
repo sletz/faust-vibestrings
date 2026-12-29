@@ -1,0 +1,17 @@
+{
+ "comment": "Accepted deviations of `python -m faustcheck pitch`, each with its reason.",
+ "accepted": {
+  "cello_pizz": {
+   "start:57~60": "VibeStrings does the same within 0.1 cent (tests/compare_notes.py): the first periods of a plucked string, with its attack, have no clear pitch; 5 ms above the limit"
+  },
+  "classical_guitar": {
+   "start:76": "VibeStrings does the same within 0.1 cent (tests/compare_notes.py): the first periods of a plucked string, with its attack, have no clear pitch; 5 ms above the limit"
+  },
+  "contrabass_pizz": {
+   "held:55": "An octave above the highest open string, plucked: 1.2 s after the pluck the note has died away, and the strings that ring beside it are as loud. The same in VibeStrings"
+  },
+  "viola": {
+   "start:69~72": "A finger that lands under the bow: the string takes some 80 to 120 ms to stick and slip at its new length, in VibeStrings as well (80 ms with its own hands)"
+  }
+ }
+}

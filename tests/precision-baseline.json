@@ -1,0 +1,22 @@
+{
+ "comment": "Accepted single/double precision debt of `python -m faustcheck precision`: `expected`, the cases whose outputs differ by definition, each with its reason; `nonfinite`, the rates where -single may be non-finite; `level`, the worst level gap accepted (x margin). cello, contrabass: 0.13 % of level, 0.01 dB, from the lowest modes of their bodies, whose poles are the closest to 1. The plugin and the page run in double precision.",
+ "threshold": 0.001,
+ "margin": 2.0,
+ "rates": [
+  44100,
+  48000,
+  88200,
+  96000,
+  176400,
+  192000
+ ],
+ "seconds": 1.0,
+ "expected": {},
+ "nonfinite": {},
+ "level": {
+  "cello": 0.00132,
+  "cello_pizz": 0.00126,
+  "contrabass": 0.00132,
+  "contrabass_pizz": 0.00137
+ }
+}

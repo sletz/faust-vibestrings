@@ -1,0 +1,37 @@
+// The controls that a host sets, one box of numbers for each string: what vibestrings.lib calls C.
+controls(I) = environment {
+    mute = checkbox("mute");
+    set(s) = nentry("h:string %s/set", 0, 0, I.sets - 1, 1) : int;
+    hit(s) = c != c' with { c = nentry("h:string %s/pluck", 0, 0, 1000000, 1); };
+    force(s) = nentry("h:string %s/force", 0, 0, 1000, 0.0001);
+    across(s) = nentry("h:string %s/across", 1, -1, 1, 0.0001);
+    along(s) = nentry("h:string %s/along", 0, -1, 1, 0.0001);
+    share(s) = nentry("h:string %s/share", 0.1, 0, 1, 0.0001);
+    stiffness(s) = nentry("h:string %s/stiffness", 10000, 0, 1000000000, 1);
+    exponent(s) = nentry("h:string %s/exponent", 1.5, 1, 4, 0.0001);
+    crush(s) = nentry("h:string %s/crush", 0, 0, 100, 0.0001);
+    samples(s) = nentry("h:string %s/samples", 1, 1, 1000000, 0.0001);
+    depth(s) = nentry("h:string %s/depth", 0, 0, 1, 0.0000001);
+    damp(s) = nentry("h:string %s/damp", 0, 0, 10000, 0.0001);
+    touch(s) = nentry("h:string %s/touch", 0, 0, 1000, 0.0001);
+    touch_place(s) = nentry("h:string %s/touch place", 0, -10000, 10000, 0.0001);
+};
+
+// of strings under a bow
+bowing(I) = environment {
+    mute = checkbox("mute");
+    set(s) = nentry("h:string %s/set", 0, 0, I.sets - 1, 1) : int;
+    hair(s) = nentry("h:string %s/hair", 0, 0, 1000, 0.0001);
+    damp(s) = nentry("h:string %s/damp", 0, 0, 10000, 0.0001);
+    touch(s) = nentry("h:string %s/touch", 0, 0, 1000, 0.0001);
+    touch_place(s) = nentry("h:string %s/touch place", 0, -10000, 10000, 0.0001);
+};
+
+// the knobs of an electric guitar: volume and tone, then each pickup's switch and level
+knobs(I) = environment {
+    volume = nentry("volume", 1, 0, 1, 0.001) : fade;
+    tone = nentry("tone", 1, 0, 1, 0.001) : fade;
+    selected(k) = nentry("selected %k", 1, 0, 1, 1) : library("vibestrings.lib")._smoothed(0.01);
+    level(k) = nentry("level %k", 1, 0, 1, 0.001) : fade;
+    fade = library("vibestrings.lib")._smoothed(0.005);
+};

@@ -1,0 +1,518 @@
+{
+  "comment": "The instruments of dsp/ that play alone, each at the sample rate of its numbers. The suite sr does not apply: at another rate they are out of tune, by design.",
+  "includes": [
+    "dsp"
+  ],
+  "faustprobe": "rust",
+  "cases": [
+    {
+      "dsp": "dsp/violin.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "55,64,74,76~79,88"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/viola.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "48,57,67,69~72,81"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/cello.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "36,45,55,57~60,69"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/contrabass.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "28,35,43,43~46,55"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/violin_pizz.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "55,64,74,76~79,88"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/viola_pizz.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "48,57,67,69~72,81"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/cello_pizz.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "36,45,55,57~60,69"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/contrabass_pizz.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "28,35,43,43~46,55"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/classical_guitar.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            48000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            48000
+          ]
+        },
+        "precision": {
+          "rates": [
+            48000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            48000
+          ],
+          "notes": "40,47,55,64~67,76"
+        },
+        "clicks": {
+          "rates": [
+            48000
+          ]
+        },
+        "long": {
+          "rate": 48000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/folk_guitar.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            48000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            48000
+          ]
+        },
+        "precision": {
+          "rates": [
+            48000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            48000
+          ],
+          "notes": "40,47,55,64~67,76"
+        },
+        "clicks": {
+          "rates": [
+            48000
+          ]
+        },
+        "long": {
+          "rate": 48000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/electric_single_coils.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "40,47,55,64~67,76"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/electric_humbuckers.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "40,47,55,64~67,76"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/split_coil_bass.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "28,35,43,43~46,55"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    },
+    {
+      "dsp": "dsp/two_coil_bass.dsp",
+      "options": {
+        "extremes": {
+          "rates": [
+            96000
+          ]
+        },
+        "jumps": {
+          "rates": [
+            96000
+          ]
+        },
+        "precision": {
+          "rates": [
+            96000
+          ]
+        },
+        "pitch": {
+          "rates": [
+            96000
+          ],
+          "notes": "28,35,43,43~46,55"
+        },
+        "clicks": {
+          "rates": [
+            96000
+          ]
+        },
+        "long": {
+          "rate": 96000
+        }
+      }
+    }
+  ],
+  "options": {
+    "extremes": {
+      "faust": "faust-rs",
+      "precision": "double"
+    },
+    "jumps": {
+      "faust": "faust-rs",
+      "precision": "double"
+    },
+    "reinit": {
+      "faust": "faust-rs",
+      "precision": "double"
+    },
+    "long": {
+      "faust": "faust-rs",
+      "seconds": 60
+    },
+    "precision": {
+      "faust": "faust-rs"
+    },
+    "pitch": {
+      "precision": "double",
+      "settings": "{\"default\": {}}"
+    },
+    "clicks": {
+      "precision": "double"
+    }
+  },
+  "baselines": {
+    "pitch": "tests/pitch-baseline.json",
+    "precision": "tests/precision-baseline.json",
+    "long": "tests/long-baseline.json"
+  }
+}

@@ -1,0 +1,1225 @@
+//################################ vibestrings.lib ##########################################
+// A library of physically modelled string instruments: bowed and plucked strings, the bodies
+// they shake, the pickups and the circuit of electric guitars. Its official prefix is `vs`.
+//
+// It is the Faust port of the DSP of [VibeStrings](https://github.com/pemaceelectro-cmd/vibestrings)
+// by Pemace Electro, whose equations it follows:
+//
+// * **a string**: waves that go both ways between the nut and the bridge, on two axes, with
+//   the dispersion of its stiffness, its losses, and a pitch that rises with its amplitude;
+// * **a finger or a pick**: it pulls the string aside and lets it slip off, by a contact law
+//   solved at every sample;
+// * **a bow**: groups of hairs, side by side over the width of the ribbon, that stick to the
+//   string or slip, on a rosin that the friction warms and softens; the string also twists;
+// * **a body**: its modes (135 to 588 for the acoustic instruments), which all the strings
+//   drive at the bridge, and which move the end of each of them in return: the strings that
+//   are not played ring too;
+// * **pickups**: the voltage of a coil from the speed of the string over the length of its
+//   magnetic field, then the pots, the tone capacitor and the cable;
+// * **a light finger** on a node, for the harmonics.
+//
+// The functions are in these sections:
+//
+// * [Parts](#parts): a body, a pickup, the circuit of a guitar.
+// * [Strings and bodies](#strings-and-bodies): for a program that has its own hands.
+// * [Instruments to play](#instruments-to-play): with a key, a velocity and a gate.
+//
+// | To | Use |
+// | --- | --- |
+// | play an instrument from a keyboard | `bowed_ui`, `plucked_ui`, `electric_ui`, or `dsp/<instrument>.dsp` |
+// | play it from signals of your own | `bowedPlayer`, `pluckedPlayer`, `electricPlayer` |
+// | write a host that has its own hands | `bowed`, `plucked`, `electric`, with the controls of `dsp/host.lib` |
+// | put another sound in the body of a violin | `bodyModes` |
+// | put another sound through the electronics of a guitar | `guitarCircuit` |
+//
+// They need faust-rs: the modes, the bow and the contact of a finger run in `ondemand` blocks.
+//
+// #### Structure of the physical model
+//
+// Each box shows the numbers of the instrument, or the controls, that it reads.
+//
+// ![The stages of the physical model, with the numbers of each](images/vibestrings-model.svg)
+//
+// A string is cut at the point where it is played. What the hand or the bow gives to it leaves on both sides; the nut
+// sends it back filtered, the bridge sends it back with what the body and the other strings add. There is no delay in the bridge: its small
+// linear system is solved at every sample.
+//
+// #### Structure of the library
+//
+// ![The functions and the files of the library](images/vibestrings-library.svg)
+//
+// #### An instrument: `I`
+//
+// The first parameter of most functions is a library of numbers, `dsp/<instrument>.lib`, written by
+// `scripts/gen_instruments.py` from the files of VibeStrings:
+//
+// | Library | Strings | Modes | Sample rate |
+// | --- | --- | --- | --- |
+// | `violin` and `violin_pizz` | 4 | 206 | 96000 Hz |
+// | `viola` and `viola_pizz` | 4 | 253 | 96000 Hz |
+// | `cello` and `cello_pizz` | 4 | 408 | 96000 Hz |
+// | `contrabass` and `contrabass_pizz` | 4 | 588 | 96000 Hz |
+// | `classical_guitar` | 6 | 136 | 48000 Hz |
+// | `folk_guitar` | 6 | 135 | 48000 Hz |
+// | `electric_single_coils` | 6 | 4, and 3 pickups | 96000 Hz |
+// | `electric_humbuckers` | 6 | 4, and 2 pickups | 96000 Hz |
+// | `split_coil_bass` | 4 | 4, and 1 pickup | 96000 Hz |
+// | `two_coil_bass` | 4 | 4, and 2 pickups | 96000 Hz |
+//
+// **Each one is for the sample rate in the last column**, `I.rate`: the lengths of the lines, the filters and the modes were computed there.
+// At another rate it plays out of tune. The plugin and the web page run it at its rate and convert the result, as the original does.
+//
+// The numbers of the filters are in *sets*: one for the open string, then one every four semitones (`I.step`). Between two of them the
+// delay alone gives the pitch, with a correction for each stop (`I.cents`).
+//
+// #### The controls of a program: `C`
+//
+// `plucked`, `electric` and `bowed` read the gestures in an environment, one function of the string `s` (from 0, the lowest) for each.
+// `keyPlucks` makes one from a key, `dsp/host.lib` has two made of the widgets that a host sets.
+//
+// | Field | Unit | Of |
+// | --- | --- | --- |
+// | `mute` | 1 with the mute of a bowed instrument, else 0 | all |
+// | `set(s)` | the set of numbers of the stop | all |
+// | `damp(s)` | kg/s, resistance of the hand that stops the string | all |
+// | `touch(s)`, `touch_place(s)` | kg/s, and samples from the contact point towards the bridge: a light finger | all |
+// | `hit(s)` | 1 at the sample where the finger lets go | plucked |
+// | `force(s)` | N | plucked |
+// | `across(s)`, `along(s)` | the direction of the force: perpendicular to the top, and parallel to it | plucked |
+// | `share(s)` | the part of the force that the nut's side of the string has | plucked |
+// | `stiffness(s)`, `exponent(s)`, `crush(s)` | the contact law of the finger, K, p and h of F = K dᵖ (1 + h d′) | plucked |
+// | `depth(s)`, `samples(s)` | m, how far the finger is pressed at first, and how long it takes to slip off | plucked |
+// | `hair(s)` | m, where the bow starts on its hair | bowed |
+//########################################################################################
+
+declare name "String instruments library";
+declare author "Grame, after VibeStrings by Pemace Electro";
+declare copyright "Copyright (C) 2026 Pemace Electro (VibeStrings), Grame (Faust port)";
+declare license "GPL-3.0-only";
+declare version "0.5.0";
+
+ma = library("maths.lib");
+ba = library("basics.lib");
+fi = library("filters.lib");
+si = library("signals.lib");
+ro = library("routes.lib");
+de = library("delays.lib");
+it = library("interpolators.lib");
+wd = library("wdmodels.lib");
+
+//****************************** Internal: helpers ******************************
+_big = 1 << 24;
+_since(trigger) = _big - ba.countdown(_big, trigger);
+_matrix(rows, columns, c) = si.bus(columns) <: par(r, rows, par(k, columns, *(c(r, k))) :> _);
+_approach(seconds) = 1 - exp(0 - 1/(seconds*ma.SR));
+_landing = 0.004;
+_bow_steps = 4;
+
+_value(I, s, set, j) = I.coefficients, int((s*I.sets + set)*I.row + j) : rdtable;
+
+_bridge_value(I, mute, j) = I.bridge, int(mute*(2*I.strings*R + 3*R*R + 2*R) + j) : rdtable with { R = I.directions; };
+
+_lanes = 4;                                                  // modes side by side
+
+//==============================Parts=====================================================
+//
+// What an instrument is made of, for other programs.
+//
+// * `bodyModes`
+// * `pickupFlux`
+// * `guitarCircuit`
+// * `softEnd`
+//
+//==========================================================================================
+
+//----------------`(vs.)bodyModes`--------------------------------
+// The modes of the body of an instrument, driven at its bridge: from the forces that the bridge gives, one for each direction
+// in which it moves, the speed of the body in each direction, and what the modes radiate. faust-rs only.
+//
+// The pressure at 1 m, in Pa, is the sum of the last two outputs: what the forces give now, and what those of the sample before
+// still give.
+//
+// `I.directions` is 3 for the bowed instruments, 2 for the acoustic guitars and 1 for the electric ones: the strings push the
+// bridge in more ways than this, but it moves in these only.
+//
+// The result is that of `par(k, I.modes, fi.tf22t(...))`, summed. The modes run here one after the other, four side by side, in an
+// `ondemand` block that turns several times a sample, and a delay holds the state of each. The compilers of C++ and WebAssembly then get
+// a loop instead of several hundred filters written out.
+//
+// #### Usage
+//
+// ```
+// si.bus(I.directions) : bodyModes(I, mute) : si.bus(I.directions), _, _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `mute`: 1 with the mute of a bowed instrument, else 0. The others have no mute: 0
+//
+// #### Example
+//
+// ```
+// vs = library("vibestrings.lib"); violin = library("violin.lib"); si = library("signals.lib");
+// // a sound in the body of a violin, by the first direction of its bridge
+// process = _, par(i, violin.directions - 1, 0) : vs.bodyModes(violin, 0) : par(i, violin.directions, !), +;
+// ```
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// violin = library("violin.lib");
+// si = library("signals.lib");
+// bodyModes_test = 1 - 1' <: si.bus(violin.directions) : vs.bodyModes(violin, 0) : par(i, violin.directions, !), +;
+// ```
+//------------------------------------------------------------
+declare bodyModes author "Grame, after VibeStrings by Pemace Electro";
+declare bodyModes license "GPL-3.0-only";
+bodyModes(I, mute) = (turns, mute, si.bus(R)) : ondemand(turn)
+with {
+    R = I.directions;
+    turns = int(I.modal_room/_lanes);
+    turn(mute) = si.bus(R) <: par(i, _lanes, lane(i)) :> par(j, R + 2, + ~ *(k != 0))
+    with {
+        k = (+(1) ~ _) - 1 : %(turns);
+        lane(i) = par(r, R, *(c(6 + r))) :> resonance <: par(r, R, *(c(6 + r))), *(c(4)), *(c(5))
+        with {
+            c(j) = I.modal, int((j*I.bodies + mute)*I.modal_room + _lanes*k + i) : rdtable;
+            resonance(x) = (step ~ (_, _)) : !, !, _
+            with { step(s1, s2) = c(3)*x - c(0)*y + s2@(turns - 1), 0 - c(1)*y, y with { y = c(2)*x + s1@(turns - 1); }; };
+        };
+    };
+};
+
+//****************************** Internal: the bridge ******************************
+// The strings and the modes at the same instant: a linear system of R equations, whose inverse is in I.bridge.
+_bridge(I, C) = si.bus(N), (si.bus(R) <: si.bus(2*R)) : (arrive, seen, si.bus(R)) : solve
+with {
+    N = 2*I.strings;
+    R = I.directions;
+    b(j) = _bridge_value(I, C.mute, j);
+    shape(p, r) = b(p*R + r);
+    m1(i, j) = b(N*R + i*R + j);
+    m1g(i, j) = b(N*R + R*R + i*R + j);
+    zr(i, j) = b(N*R + 2*R*R + i*R + j);
+    direct(i, r) = b(N*R + 3*R*R + i*R + r);
+    seen = si.bus(R) : bodyModes(I, C.mute);
+    held(p) = (C.hit(s)*C.force(s)*(1 - C.share(s))*select2(p % 2, C.across(s), C.along(s)) : fi.integrator) with { s = int(p/2); };
+    arrive = si.bus(N) <: si.bus(N), (par(p, N, *(2*ba.take(int(p/2) + 1, I.impedance)) - held(p)) : _matrix(R, N, \(r, p).(shape(p, r))));
+    // a (N), y (R), s (R), now, before, last forces (R)
+    solve = si.bus(N), ((si.bus(R) <: si.bus(2*R)), si.bus(R + 2 + R) : ro.crossNM(R, R), si.bus(R + 2 + R) : si.bus(R), move, si.bus(2 + R))
+        : si.bus(N), (si.bus(R), (si.bus(R) <: si.bus(2*R)), si.bus(2 + R) : force, si.bus(R), si.bus(2 + R))
+        : (ro.crossNM(N, R) , si.bus(R + 2 + R))
+        : (si.bus(R) <: si.bus(2*R)), si.bus(N), si.bus(R), si.bus(2 + R)
+        : si.bus(R), (ro.crossNM(R, N + R + 2 + R)) : si.bus(R), leave, press
+    with {
+        // y, s -> w
+        move = par(r, R, _), par(r, R, _) : _matrix(R, R, m1g), _matrix(R, R, m1) :> si.bus(R);
+        // y, w -> F
+        force = si.bus(R), _matrix(R, R, \(i, j).(0 - zr(i, j))) :> si.bus(R);
+        // a, w -> l
+        leave = par(p, N, *(-1)), _matrix(N, R, shape) :> si.bus(N);
+        // now, before, last forces, forces -> pressure
+        press = _, mem, _matrix(1, R, \(i, r).(direct(1, r))), _matrix(1, R, \(i, r).(direct(0, r))) :> _;
+    };
+};
+
+// a^(-1/3) from the one of the sample before: the string has hardly moved
+_cube_root(rest, a) = (start : seq(i, 3, better)) ~ _
+with { start(y) = y + (y == 0)*rest; better(y) = y + y*(1 - a*y*y*y)/3; };
+
+//----------------`(vs.)pickupFlux`--------------------------------
+// The voltage of one coil of a magnetic pickup, from the speed of the string in front of it.
+//
+// The inputs are the speeds of the string, in m/s, away from the pole and along the plane of the strings. The voltage is the speed times the slope of
+// the field where the string is: a large vibration comes near the pole and leaves it, and the sound gets harmonics.
+//
+// #### Usage
+//
+// ```
+// _, _ : pickupFlux(strength, long, radius2, distance, side) : _
+// ```
+//
+// Where:
+//
+// * `strength`: the gain, in V/(m/s) before the slope of the field
+// * `long`: m, length of the magnet
+// * `radius2`: m², square of a radius of its pole, which rounds the field near it
+// * `distance`: m, from the string at rest to the pole
+// * `side`: m, how far the string is from the axis of the pole
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// os = library("oscillators.lib");
+// pickupFlux_test = 0.5*os.osc(110), 0 : vs.pickupFlux(1, 0.018, 2e-5, 0.003, 0);
+// ```
+//------------------------------------------------------------
+declare pickupFlux author "Grame, after VibeStrings by Pemace Electro";
+declare pickupFlux license "GPL-3.0-only";
+pickupFlux(strength, long, radius2, distance, side, across, along) = strength*slope*(x*across + 3.2*h*along)/far
+with {
+    displacement = *(1/ma.SR) : fi.pole(1 - 2*ma.PI*3/ma.SR);
+    x = max(0.0005, distance + (across : displacement));
+    h = side + (along : displacement);
+    far = sqrt(x*x + 3.2*h*h);
+    slope = term(far + long, distance + long) - term(far, distance);
+    term(y, rest) = (radius2 + y*y/3)*power(radius2 + y*y, pow(radius2 + rest*rest, -1.0/3));
+    power(a, rest) = z*z with { y = _cube_root(rest, a); z = y*y; };
+};
+
+//----------------`(vs.)guitarCircuit`--------------------------------
+// The passive circuit of an electric guitar: the voltages of its pickups, through the resistance, the inductance and
+// the capacitance of their coils, the volume and tone pots, the tone capacitor and the cable, into the input of an amplifier.
+//
+// A tree of wave digital elements from wdmodels.lib. It is tuned to be exact at the resonance of the first coil with the cable; at 96 kHz it
+// is within 0.15 dB of the exact response up to 6 kHz, and up to 1.5 dB under it at 15 kHz.
+//
+// #### Usage
+//
+// ```
+// si.bus(I.pickups) : guitarCircuit(I, K) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`, one of those that have pickups
+// * `K`: an environment: `volume` and `tone`, from 0 to 1, and for each pickup k `selected(k)`, 1 when it is on and 0 when it is off, and `level(k)`, from 0 to 1. All of them want some milliseconds to go from a value to another: a jump clicks
+//
+// #### Example
+//
+// ```
+// vs = library("vibestrings.lib"); guitar = library("electric_single_coils.lib"); si = library("signals.lib");
+// knobs = environment {
+//   volume = hslider("volume", 1, 0, 1, 0.001); tone = hslider("tone", 1, 0, 1, 0.001);
+//   selected(k) = checkbox("pickup %k") : si.smoo; level(k) = 1;
+// };
+// process = _, _, _ : vs.guitarCircuit(guitar, knobs);
+// ```
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// electricGuitar = library("electric_single_coils.lib");
+// os = library("oscillators.lib");
+// knobs = environment { volume = 1; tone = 0.5; selected(k) = k == 0; level(k) = 1; };
+// guitarCircuit_test = 0.1*os.sawtooth(110), 0, 0 : vs.guitarCircuit(electricGuitar, knobs);
+// ```
+//------------------------------------------------------------
+declare guitarCircuit author "Grame, after VibeStrings by Pemace Electro";
+declare guitarCircuit license "GPL-3.0-only";
+guitarCircuit(I, K) = voltages(I.pickups)
+with {
+    voltages(1) = \(a).(cable_of((a, 0)));
+    voltages(2) = \(a, b).(cable_of((a, b)));
+    voltages(3) = \(a, b, c).(cable_of((a, b, c)));
+    voltages(4) = \(a, b, c, d).(cable_of((a, b, c, d)));
+    cable_of(emfs) = wd.buildtree(open : branches(0))
+    with {
+        branches(k) = branch(k, k < I.pickups);
+        branch(k, 0) = wd.parallel : (tone, volume);
+        branch(k, 1) = wd.parallel : (pickup(k, ba.take(k + 1, emfs)), branches(k + 1));
+    };
+    pot(x, ohm) = x*x*x*ohm + 10;                             // ten ohms of contact
+    C(x) = x*warp; L(x) = x*warp;
+    warp = w0/(2*ma.SR*tan(0.5*w0/ma.SR)) with { w0 = 1/sqrt(ba.take(1, I.coil_inductance)*(ba.take(1, I.coil_capacitance) + I.cable)); };
+    open(i) = wd.u_current(i, 0);
+    // the inductance, the losses of its core beside it, the wire that turns in the field, the capacitance between the turns, the switch
+    pickup(k, emf) = wd.series : (switch, (wd.parallel : ((wd.parallel : (turns, ground)), (wd.series : (wire, (wd.parallel : (inductance, eddy)))))))
+    with {
+        switch(i) = wd.resistor(i, 10*pow(1e9, 1 - K.selected(k)) + (1 - K.level(k)^3)*I.blend_pot);    // between 0 and 1, by decades: no click
+        turns(i) = wd.capacitor(i, C(ba.take(k + 1, I.coil_capacitance)));
+        ground(i) = wd.resistor(i, select2(I.blend_pot > 0, 1e12, pot(K.level(k), I.blend_pot)));
+        wire(i) = wd.resVoltage(i, ba.take(k + 1, I.coil_resistance), 0 - emf);       // a series node turns the sign over
+        inductance(i) = wd.inductor(i, L(ba.take(k + 1, I.coil_inductance)));
+        eddy(i) = wd.resistor(i, ba.take(k + 1, I.coil_eddy));
+    };
+    tone = wd.series : (knob, capacitor)
+    with { knob(i) = wd.resistor(i, pot(K.tone, I.tone_pot)); capacitor(i) = wd.capacitor(i, C(I.tone_capacitor)); };
+    volume = wd.series : (top, (wd.parallel : (cable, (wd.parallel : (low, amplifier)))))
+    with {
+        top(i) = wd.resistor(i, (1 - K.volume^3)*I.volume_pot + 10);
+        cable(i) = wd.capacitor_Vout(i, C(I.cable));
+        low(i) = wd.resistor(i, pot(K.volume, I.volume_pot));
+        amplifier(i) = wd.resistor(i, I.amplifier);
+    };
+};
+
+//----------------`(vs.)softEnd`--------------------------------
+// The end of an instrument: nothing changes under 0.7, and what is above bends, to stay under 1.
+//
+// #### Usage
+//
+// ```
+// _ : softEnd : _
+// ```
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// os = library("oscillators.lib");
+// softEnd_test = 2*os.osc(440) : vs.softEnd;
+// ```
+//------------------------------------------------------------
+declare softEnd author "Grame, after VibeStrings by Pemace Electro";
+declare softEnd license "GPL-3.0-only";
+softEnd(x) = select2(abs(x) > knee, x, ma.signum(x)*(knee + (1 - knee)*ma.tanh((abs(x) - knee)/(1 - knee)))) with { knee = 0.7; };
+
+//****************************** Internal: a plucked string ******************************
+_way(I, C, s, l, r, q, n, near, far, d, g, turn) = environment {
+    N = I.size;
+    mask = N - 1;
+    t = ba.time;
+    L = d + g;
+    d1 = ba.sAndH(turn, d');
+    L1 = ba.sAndH(turn, L');
+    age = _since(turn);
+    old = _since(C.hit(s));
+    line(i, x, k) = rwtable(N, 0.0, int(i)' & mask, x, int(k) & mask);
+    fromNut(k) = line(t + L, n, k);
+    fromContact(k) = line(t + d, r, k);
+    fromBridge(k) = line(t, l, k);
+    past(k) = line(t - d, q, k);
+    kept(before, x, c) = select2(before, x, 0.3*x + c);
+    // towards the bridge, at a place counted from it: under the contact point, and beyond; `as`: before the hand of this sample
+    under(p) = kept(old + p < d, under_as(p), near);
+    under_as(p) = select2((e < d1) | (e >= d), fresh(e, p), fromContact(t + p)) with { e = age + p; };
+    beyond(p) = kept(old + p < L, beyond_as(p), 0 - far);
+    beyond_as(p) = select2(e < min(d1, L), fresh(e, p), fromContact(t + p)) with { e = age + p; };
+    fresh(e, p) = fromNut(t + p)*((e < L1) | (e >= L));
+    // back from the bridge
+    back(p) = kept(old < p, back_as(p), 0 - near);
+    back_as(p) = select2(age + d1 < p, fromBridge(t - p), past(t - p));
+    away(p) = kept(old + d < p, away_as(p), far);
+    away_as(p) = select2((age + d1 >= p) & (age + d < p), past(t - p), fromBridge(t - p));
+};
+
+_contact(hit, on, in, open, z2, fade, K, p, h, e0) = on, (hit, in, open, fade, K, p, h, e0) : ondemand(solver) : *(on)
+with {
+    solver(hit, in, open, fade, K, p, h, e0) = step ~ (_, _, _) : !, !, _
+    with {
+        gate = 0.5*(1 + cos(ma.PI*fade));
+        H = 0.5/ma.SR;                                        // read outside: constant
+        step(e1, u1, f1) = e + H*(u + v), v, f
+        with {
+            e = select2(hit, e1, e0);
+            u = select2(hit, u1, 0);
+            free = 0 - open*in;
+            m = open/z2;
+            f = select2(hit, f1, K*pow(e0, p)) : seq(i, 5, newton);
+            v = free - m*f;
+            newton(f) = max(0, f + (law - f)/(1 + m*slope))
+            with {
+                w = free - m*f;
+                x = e + H*(u + w);
+                rate = 1 + h*w;
+                k = gate*K*pow(max(x, 1e-12), p - 1)*((x > 0) & (rate > 0));
+                law = k*x*rate;
+                slope = k*(p*H*rate + x*h);
+            };
+        };
+    };
+};
+
+_dispersion(on, a1, a2, hit, held, x) = x : (step ~ (_, _)) : !, !, _
+with { step(s0, s1, x) = a1*(x - y) + (s1*k + c), x - a2*y, y with { k = on*select2(hit, 1, 0.3); c = hit*held*(1 - a2); y = a2*x + (s0*k + c); }; };
+
+// old: samples since the string was plucked, held: what it had then in the filter
+_loss(taps, h, old, held) = _ <: par(k, taps, @(k) : kept(k) : *(h(k))) :> _
+with { kept(k, x) = select2(old < k, x, 0.3*x + held); };
+
+// what a light finger takes, on two places side by side, from the waves that go both ways
+_rubbed(size, taken1, taken2, farther, old, here, next) = environment {
+    taken = (\(x, y).(taken1*(here - y), taken2*(next - x))) ~ (_, _);
+    one = taken : _, !;
+    two = taken : !, _;
+    line(k, x, p) = rwtable(size, 0.0, int(k)' & (size - 1), x', int(p) & (size - 1));
+    towards(p) = line(ba.time + farther - 1, 0 - (two + one'), ba.time + p)*select2(old + p < farther - 1, 1, 0.3);
+    back(p) = line(ba.time - farther, 0 - (one + two'), ba.time - p)*select2(old + farther < p, 1, 0.3);
+};
+
+_string(I, C, s, lx, ly, rx, ry, qx, qy, nx, ny, bend, ex, ey) = a(0), a(1), out(0), out(1), energy, voltages(I.pickups)
+with {
+    voltages(0) = 0 : !;
+    voltages(n) = par(p, n, sum(j, I.coils, voltage(j, ba.take(j + 1, I.coil_pickup) == p)));
+    voltage(j, 0) = 0;
+    voltage(j, 1) = pickupFlux(law(0), law(1), law(2), law(3), law(4), window(j, 0), window(j, 1)) with { law(n) = ba.take(5*(s*I.coils + j) + n + 1, I.coil_law); };
+    // the speed of the string in front of a coil, one sample late: what comes in at each end of the window, and its weights
+    window(j, i) = (coming(side) : fir(\(m).(m))) + (leaving(side) : fir(\(m).(width - 1 - m))) + held + crossing(side)
+    with {
+        row = s*I.coils + j;
+        width = ba.take(s + 1, I.coil_width);
+        side = ba.take(row + 1, I.coil_side);
+        first = I.coil_first, int(row*I.sets + set) : rdtable : int;
+        weight_at(set, m) = I.coil_weight, int((row*I.sets + set)*I.weights + m) : rdtable;
+        weight = weight_at(set);
+        fir(order) = _ <: (par(m, width, @(m)*weight(order(m))) :> _), again(order) : +;
+        // the hand has left 0.3 of what was there before: the window heard it whole
+        again(order) = _ <: attack, old, earlier, par(m, width, @(m)) : ondemand(before) : *(0 - 0.7*attack)
+        with { attack = (old > 0) & (old <= width); before(old, set) = par(m, width, *((old <= m)*weight_at(set, order(m)))) :> _; };
+        top = d - first - 1;                       // places, from the bridge
+        low = d - first - width + 2;
+        from_nut = select2(old == 0, w(i).beyond(top), w(i).beyond_as(top)) + t(i).towards(top)*((1 - inside)*(top < farther - 1));
+        from_contact = select2(old == 0, w(i).under(top), w(i).under_as(top)) + t(i).towards(top)*(inside*(top < farther - 1));
+        to_contact = select2(old == 0, w(i).back(low), w(i).back_as(low)) + t(i).back(low)*(inside*(low > farther));
+        to_nut = select2(old == 0, w(i).away(low), w(i).away_as(low)) + t(i).back(low)*((1 - inside)*(low > farther));
+        coming(0) = from_contact; coming(1) = from_nut; coming(2) = select2(first < 0, from_contact, from_nut);
+        leaving(0) = to_contact; leaving(1) = to_nut; leaving(2) = select2(first + width > 0, to_nut, to_contact);
+        still = int((row*I.sets + set)*(I.weights + 1) + min(old, I.weights))*2;
+        held = (old > 0)*(near(i)*(I.coil_held, still : rdtable) + beyond(i)*(I.coil_held, still + 1 : rdtable));
+        // a window on both sides: what the hand gives reaches the coil on its way
+        crossing(2) = given(i)' <: par(m, width, @(m)*(both*(part(m - first) + (m > 0)*part(0 - first - m)))) :> _
+        with { both = (first < 0) & (first + width > 0); part(m) = ((m >= 0) & (m < width))*weight(max(0, min(width - 1, m))); };
+        crossing(x) = 0;
+    };
+    given(i) = speed(i) - in(i);
+    set = C.set(s);
+    v(j) = _value(I, s, set, j);
+    d = int(v(0)); g = int(v(1)); period = int(v(3)); sections = v(4); far = v(5); stretch = v(6);
+    z2 = 2*ba.take(s + 1, I.impedance);
+    hit = C.hit(s);
+    earlier = ba.sAndH(hit, set');
+    turn = set != set';
+    dir(0) = C.across(s); dir(1) = C.along(s);
+    near(a) = C.force(s)*dir(a)*(1 - C.share(s))/z2;
+    beyond(a) = C.force(s)*dir(a)*C.share(s)/z2;
+    w(0) = _way(I, C, s, lx, rx, qx, nx, near(0), beyond(0), d, g, turn);
+    w(1) = _way(I, C, s, ly, ry, qy, ny, near(1), beyond(1), d, g, turn);
+    old = _since(hit);
+    // what comes to the bridge and to the contact point
+    a(i) = w(i).under(0) + t(i).towards(0)*inside;
+    fore(i) = w(i).beyond(d) + t(i).towards(d)*(1 - inside);
+    rear(i) = w(i).back(d) + t(i).back(d)*inside;
+    in(i) = fore(i) + rear(i);
+    // a light finger on the two samples around its place: it takes a part of the speed there
+    rub = C.touch(s) : si.smooth(exp(0 - 1/(_landing*ma.SR)));
+    offset = int(floor(C.touch_place(s)));
+    inside = offset >= 0;                                     // between the contact point and the bridge
+    farther = min(d - offset, d + g - 1);
+    share(on, x) = (rub > 1e-6)*on*y/(1 + y) with { y = rub/z2*x; };
+    taken1 = share(offset != 0, 1 - (C.touch_place(s) - offset));
+    taken2 = share(offset != -1, C.touch_place(s) - offset);
+    heard(i, p) = select2(inside, w(i).beyond(p) + w(i).away(p), w(i).under(p) + w(i).back(p));
+    t(i) = _rubbed(I.size, taken1, taken2, farther, old, heard(i, farther), heard(i, farther - 1));
+    // tension
+    square = a(0)*a(0) + a(1)*a(1);
+    total = fi.integrator(square);
+    start = ba.sAndH(hit, total');
+    waves = near(0)*near(0) + near(1)*near(1);
+    past = total@(min(period, I.window - 1));
+    energy = select2(old < period, total - past, total - start + 0.09*max(0, start - past) + waves*(period - 1 - old));
+    smooth = (step ~ _) with { step(y) = z + (energy - z)*0.5/period with { z = select2(hit, y, 0.09*(total' - total@(min(period + 1, I.window - 1))) + waves*period); }; };
+    delay = max(least, long - max(0, min(stretch*smooth, min(0.08*period, long - least)))) with { least = 3 + g; long = far + bend; };
+    // the finger
+    whole = int(delay) - 2;
+    taps = it.lagrangeCoeffs(5, (0, 1, 2, 3, 4, 5), delay - whole);
+    nut(i) = par(k, 6, w(i).away(d + whole + k) + t(i).back(d + whole + k)*(1 - inside)), taps : ro.interleave(6, 2) : par(k, 6, *) :> filters(i);
+    filters(i) = seq(m, ba.take(s + 1, I.sections), _dispersion(m < sections, v(I.at_ap1 + m), v(I.at_ap2 + m), hit, beyond(i)))
+        : _loss(ba.take(s + 1, I.taps), \(k).(v(I.at_loss + k)), old, beyond(i)) : *(-1);
+    end(0) = ex; end(1) = ey;
+    // the hand
+    close = _approach(_landing);
+    damper = (\(y).(z + close*(C.damp(s) - z) with { z = y*(1 - hit); }) ~ _);
+    open = 1/(1 + damper/z2);
+    fade = old/C.samples(s);
+    leaving = fade < 1;
+    push = _contact(hit, leaving, in(0)*dir(0) + in(1)*dir(1), open, z2, fade, C.stiffness(s), C.exponent(s), C.crush(s), C.depth(s));
+    speed(i) = open*(in(i) + push*dir(i)/z2);
+    out(i) = speed(i) - rear(i), speed(i) - fore(i), nut(i) + end(i);
+};
+
+//==============================Strings and bodies========================================
+//
+// All the strings of an instrument on its body. The hands are outside: they set the controls of `C`, and the inputs.
+//
+// * `plucked`
+// * `electric`
+// * `bowed`
+//
+//==========================================================================================
+
+//----------------`(vs.)plucked`--------------------------------
+// The strings of an acoustic instrument, plucked by a finger or a pick, and its body: the pressure at 1 m in Pa, the
+// energy of each string, then the voltages of the pickups, if it has some. faust-rs only.
+//
+// Each string has three inputs: the length to add to its line, in samples, which gives the pitch (`I.bends` has those of each cent, see `keyPlucks`), and the
+// speed that something else than the bridge gives to its end, in m/s, along the two axes (0, 0).
+//
+// #### Usage
+//
+// ```
+// si.bus(3*I.strings) : plucked(I, C) : _, si.bus(I.strings), si.bus(I.pickups)
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `C`: the controls, see [The controls of a program](#the-controls-of-a-program-c)
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// guitar = library("classical_guitar.lib");
+// plucks = vs.keyPlucks(guitar, 52, 100, 1);
+// plucked_test = par(s, guitar.strings, (0, 0, 0)) : vs.plucked(guitar, plucks);
+// ```
+//------------------------------------------------------------
+declare plucked author "Grame, after VibeStrings by Pemace Electro";
+declare plucked license "GPL-3.0-only";
+plucked(I, C) = (step ~ si.bus(8*S + R)) : si.block(8*S + R), si.bus(1 + S), mix(I.pickups)
+with {
+    S = I.strings;
+    P = I.pickups;
+    X = 7 + P;                                               // what a string gives besides the waves at the bridge
+    mix(0) = 0 : !;
+    mix(n) = si.bus(S*n) :> si.bus(n);
+    R = I.directions;
+    step = route(11*S + R, 11*S + R,
+                 par(s, S, par(j, 8, (8*s + j + 1, 11*s + j + 1)), par(j, 3, (8*S + R + 3*s + j + 1, 11*s + 8 + j + 1))),
+                 par(r, R, (8*S + r + 1, 11*S + r + 1)))
+        : par(s, S, one(s)), si.bus(R)
+        // a (2), r q n (3) of both ways, energy
+        : route((2 + X)*S + R, (2 + X)*S + R,
+                par(s, S, par(j, 2, ((2 + X)*s + j + 1, 2*s + j + 1)), par(j, X, ((2 + X)*s + 2 + j + 1, 2*S + R + X*s + j + 1))),
+                par(r, R, ((2 + X)*S + r + 1, 2*S + r + 1)))
+        : _bridge(I, C), si.bus(X*S)
+        // forces (R), l (2 S), pressure, then the others
+        : route(B + X*S, 8*S + R + 1 + S + P*S,
+                par(r, R, (r + 1, 8*S + r + 1)),
+                par(s, S, par(i, 2, (R + 2*s + i + 1, 8*s + i + 1)), par(j, 3, par(i, 2, (B + X*s + 3*i + j + 1, 8*s + 2 + 2*j + i + 1))), (B + X*s + 7, 8*S + R + 1 + s + 1),
+                    pickups(s, P)),
+                (B, 8*S + R + 1))
+    with {
+        B = R + 2*S + 1;
+        pickups(s, 0) = 0, 0;                                // no cable
+        pickups(s, n) = par(p, n, (B + X*s + 7 + p + 1, 9*S + R + 1 + P*s + p + 1));
+    };
+    one(s) = \(lx, ly, rx, ry, qx, qy, nx, ny, bend, ex, ey).(_string(I, C, s, lx, ly, rx, ry, qx, qy, nx, ny, bend, ex, ey));
+};
+
+//----------------`(vs.)electric`--------------------------------
+// The strings of an electric guitar or bass, its pickups and its circuit: the voltage on its cable, the energy of each string, then
+// the voltage of each pickup before the circuit. faust-rs only.
+//
+// The inputs are those of `plucked`.
+//
+// #### Usage
+//
+// ```
+// si.bus(3*I.strings) : electric(I, C, K) : _, si.bus(I.strings), si.bus(I.pickups)
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`, one of those that have pickups
+// * `C`: the controls, see [The controls of a program](#the-controls-of-a-program-c)
+// * `K`: the knobs, as those of `guitarCircuit`
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// electricGuitar = library("electric_single_coils.lib");
+// knobs = environment { volume = 1; tone = 0.5; selected(k) = k == 0; level(k) = 1; };
+// picks = vs.keyPlucks(electricGuitar, 52, 100, 1);
+// electric_test = par(s, electricGuitar.strings, (0, 0, 0)) : vs.electric(electricGuitar, picks, knobs);
+// ```
+//------------------------------------------------------------
+declare electric author "Grame, after VibeStrings by Pemace Electro";
+declare electric license "GPL-3.0-only";
+electric(I, C, K) = plucked(I, C) : !, si.bus(I.strings), (si.bus(I.pickups) <: guitarCircuit(I, K), si.bus(I.pickups)) : front
+with { front = si.bus(I.strings + 1 + I.pickups) <: ba.selector(I.strings, I.strings + 1 + I.pickups), (si.bus(I.strings), !, si.bus(I.pickups)); };
+//****************************** Internal: a bow ******************************
+// The hair touches the string over a few samples. Under it the waves go through 2c + 1 cells, one a place, that move with the bow; outside,
+// they lie in tables that nothing moves. cells(k) of the waves towards the bridge starts on the nut's side, of the others on the bridge's.
+//
+// move: of the bow, -1, 0 or 1 place against these waves; e0, e1: the waves of the two places before the first cell, and in it
+_advance(G, move, e0, e1) = si.bus(G) <: par(k, G, cell(k))
+with {
+    x(k) = ba.selector(k, G);
+    cell(0) = x(0) : select2(move < 0, e0);
+    cell(1) = x(1), x(0) : \(a, b).(select3(move + 1, a, b, e1));
+    cell(k) = x(k), x(k - 1), x(k - 2) : select3(move + 1);
+};
+
+// two waves written side by side at each sample, i and i + 1: even places in one table, odd ones in the other
+_twin(size, i, x0, x1) = environment {
+    half = int(size/2);
+    odd = i & 1;
+    even_table(k) = rwtable(half, 0.0, ((i + odd) >> 1) & (half - 1), select2(odd, x0, x1), (k >> 1) & (half - 1));
+    odd_table(k) = rwtable(half, 0.0, (i >> 1) & (half - 1), select2(odd, x1, x0), (k >> 1) & (half - 1));
+    read(k) = select2(int(k) & 1, even_table(int(k)), odd_table(int(k)));
+};
+
+// the forces of the groups of hair, and their sum. in: speeds that the waves give under each group
+_hairs(I, s) = rub
+with {
+    G = ba.take(s + 1, I.groups);
+    centre = int(G/2);
+    half = ba.take(s + 1, I.hair_half);
+    Z2 = 2*ba.take(s + 1, I.impedance);
+    T = 1/ma.SR;
+    K = I.hair_stiffness;
+    hair = I.hair_damping + T*K;
+    line(size, table, y) = (1 - part)*table(k) + part*table(k + 1) with { k = min(int(y), size - 2); part = min(y - k, 1); };
+    around(size, table, y) = (1 - part)*table(k) + part*table(select2(k + 1 == size, k + 1, 0)) with { whole = floor(y); part = y - whole; k = int(whole - size*floor(whole/size)); };
+    rough(y) = around(I.hair_size, \(k).(I.hair, int(k) : rdtable), y);
+    grip(t) = line(I.friction_size, \(k).(I.friction, int(k) : rdtable), t/I.friction_step);
+
+    // inside the ondemand block: every signal comes in by name
+    rub(speed, normal, twist, open, aside, shift, low, high, travel, warmth, begin, move, give) =
+        (turn ~ si.bus(1 + 2*G)) : _, si.block(2*G), si.bus(G)
+    with {
+        // sum, stretches, temperatures, in -> the same, then the forces
+        turn = _, (si.bus(G) : stay : par(k, G, *(1 - begin))), (si.bus(G) : stay : par(k, G, *(select2(begin, 1, warmth)))), si.bus(G)
+            : route(1 + 3*G, 1 + 3*G, (1, 3*G + 1), par(k, G, par(j, 3, (2 + k + j*G, 3*k + j + 1))))
+            : par(k, G, group(k)), _
+            // of a group: stretch, temperature, pull, 1/mobility, limit
+            : (si.bus(5*G) <: si.bus(5*G), par(k, G, (!, !, _, _, _))), _
+            : si.bus(5*G), (solve <: si.bus(G + 1))
+            : route(6*G + 1, 6*G + 1, par(k, G, par(j, 5, (5*k + j + 1, 6*k + j + 1)), (5*G + k + 1, 6*k + 6)), (6*G + 1, 6*G + 1))
+            : par(k, G, after(k)), _
+            : route(3*G + 1, 3*G + 1, (3*G + 1, 1), par(k, G, par(j, 3, (3*k + j + 1, 2 + k + j*G))));
+        // the rosin that a place has warmed stays there when the bow moves
+        stay = si.bus(G) <: par(k, G, (at(k + 1), at(k), at(k - 1) : select3(move + 1)))
+        with { at(k) = si.bus(G) : par(j, G, *(j == k)) :> _; };
+        // the share of the hair of each group
+        room(k) = max(0, min(o + 0.5, aside + half) - max(o - 0.5, aside - half))*((o + shift >= 0 - low) & (o + shift <= high)) with { o = k - centre; };
+        w(k) = room(k)/max(1e-12, sum(j, G, room(j)));
+        W(k) = max(1e-12, w(k));
+        group(k, stretch, warm, in) = stretch, warm, speed + K*stretch/hair - in*select2(k == centre, 1, open) - twist, 1/(select2(k == centre, 1, open)/Z2 + 1/(W(k)*hair)), mu*w(k)*normal
+        with { mu = rough(travel/I.grain + 997*(I.hair_centre + k - centre + shift))*grip(warm); };
+        // each group sticks if its force can hold it, all feel the string turn
+        solve = seq(i, _bow_steps, si.bus(3*G + 1) <: si.bus(3*G), !, better) : si.block(3*G), _;
+        better = route(3*G + 1, 4*G + 1, par(k, G, par(j, 3, (3*k + j + 1, 4*k + j + 1)), (3*G + 1, 4*k + 4)), (3*G + 1, 4*G + 1))
+            : (par(k, G, held) :> _, _), _ : \(force, slope, total).(total + (force - total)/(1 + slope));
+        held(pull, firm, limit, total) = max(0 - limit, min(limit, f)), (abs(f) <= limit)*give*firm with { f = (pull - give*total)*firm; };
+        // the hair stretches, and the friction warms the rosin
+        after(k, stretch, warm, pull, firm, limit, total) = stretch + (w(k) > 0)*T*(force - w(k)*K*stretch)/(W(k)*hair),
+            select2(w(k) > 0, warm, (capacity*warm + T*abs(force*slip)/W(k))/(capacity + T*(ba.take(2, I.heat)*root + flow*sqrt(abs(slip))))), force
+        with {
+            force = held(pull, firm, limit, total) : _, !;
+            slip = pull - force/firm - give*total;
+            capacity = ba.take(1, I.heat)*normal;
+            root = sqrt(normal);
+            flow = ba.take(3, I.heat)*normal/sqrt(root);
+        };
+    };
+};
+
+// the waves on both sides of the bow and under it, along one axis. push: what the hair gives to each cell.
+// -> the two waves that leave on the bridge's side, on the nut's side
+_under_bow(c, move, open, r0, r1, l0, l1, push) = (turn ~ si.bus(2*G + 2)) : edges
+with {
+    G = 2*c + 1;
+    // towards the bridge (G), towards the nut (G), twist towards the nut, towards the bridge
+    turn = _advance(G, move, r0, r1), _advance(G, 0 - move, l0, l1), push_twist : si.bus(2*G), si.bus(2)
+        <: si.bus(2*G + 2), ((si.bus(G), ro.cross(G) :> si.bus(G)), si.bus(2) : push)
+        : route(3*G + 4, 3*G + 4, par(k, G, (k + 1, 3*k + 1), (2*G - k, 3*k + 2), (2*G + 2 + k + 1, 3*k + 3)), par(j, 2, (2*G + j + 1, 3*G + j + 1), (3*G + 2 + j + 1, 3*G + 2 + j + 1)))
+        : par(k, G, cell(k)), si.block(2), si.bus(2)
+        : route(2*G + 2, 2*G + 2, par(k, G, (2*k + 1, k + 1), (2*k + 2, 2*G - k)), par(j, 2, (2*G + j + 1, 2*G + j + 1)));
+    push_twist = si.bus(2);
+    cell(k, r, l, y) = out(k == c)
+    with { out(1) = speed - l, speed - r with { speed = open*(r + l + y); }; out(0) = r + y, l + y; };
+    edges = si.block(G - 2), ro.cross(2), si.block(G - 2), ro.cross(2), si.block(2);
+};
+
+// strings under a bow: bend, two speeds of the end, speed, force and place of the bow -> what comes to the bridge along both axes, energy
+_bowed_string(I, C, s, lx, ly, bend, ex, ey, bow_speed, force, bow_place) = (turn ~ si.bus(10)) : si.block(10), si.bus(3)
+with {
+    turn(px, qx, ux, vx, nx, py, qy, uy, vy, ny) = side(0), nut(0) + ex, side(1), nut(1) + ey, a(0), a(1), energy
+    with {
+        set = C.set(s);
+        v(j) = _value(I, s, set, j);
+        d = int(v(0)); g = int(v(1)); period = int(v(3)); sections = v(4); far = v(5); stretch = v(6);
+        L = d + g;
+        z2 = 2*ba.take(s + 1, I.impedance);
+        c(0) = 1; c(1) = int(ba.take(s + 1, I.groups)/2);
+        // the middle of the bow goes one place a sample at most
+        aim = max(c(1) + 1, min(L - c(1) - 1, d - rint(bow_place)));
+        middle = (\(y).(select2(ba.time == 0, y + max(-1, min(1, aim - y)), aim)) ~ _) : int;
+        before = select2(ba.time == 0, middle', middle);
+        move = middle - before;
+        aside = max(-0.5, min(0.5, bow_place - (d - middle)));
+        turned = set != set';
+        L1 = ba.sAndH(turned, L');
+        age = _since(turned);
+        N = I.size;
+        t = ba.time;
+        nut_wave(0) = nx; nut_wave(1) = ny;
+        given(0) = lx; given(1) = ly;
+        // towards the bridge: after the bow, and before it
+        after(0) = _twin(N, t - 1 + before - c(0), px, qx).read; after(1) = _twin(N, t - 1 + before - c(1), py, qy).read;
+        a(i) = after(i)(t);
+        ahead(i, p) = rwtable(N, 0.0, int(t + L)' & (N - 1), nut_wave(i), int(t + p) & (N - 1))*((age + p < L1) | (age + p >= L)) + finger(i).towards(p);
+        // towards the nut
+        gone(0) = _twin(N, t - 1 - before - c(0), ux, vx).read; gone(1) = _twin(N, t - 1 - before - c(1), uy, vy).read;
+        away(i, p) = gone(i)(t - p) + finger(i).back(p);
+        back(i, p) = rwtable(N, 0.0, int(t)' & (N - 1), given(i), int(t - p) & (N - 1));
+        side(i) = _under_bow(c(i), move, open, ahead(i, middle + c(i)), ahead(i, middle + c(i) - 1), back(i, middle - c(i)), back(i, middle - c(i) + 1), push(i));
+        push(0) = si.block(5) : 0, 0, 0, 0, 0;
+        push(1) = si.bus(H), (torsion <: +, si.bus(2)) : ro.crossNM(H, 1), si.bus(2) : pressed, si.bus(2)
+            : ro.crossNM(1, H), si.bus(2) : si.bus(H), \(turning, b, q).(q + turning, b + turning)
+        with {
+            H = 2*c(1) + 1;
+            tw(j) = v(I.at_torsion + j);
+            moved = 2*(d - middle + aside);
+            // what comes from the bridge, and from the nut
+            torsion(b, q) = 0 - de.fdelay(N, max(1, tw(1) - moved/tw(2)) - 1, b),
+                0 - (tw(3)*de.fdelay(N, max(1, (delay + tw(5) + moved)/tw(2)) - 1, q) : fi.pole(tw(4)));
+            on = force > 0;
+            give = 0.5/tw(0);
+            travel = (\(y).(select2(ba.time == 0, y, C.hair(s)) + on*bow_speed/ma.SR)) ~ _;
+            warmth = (\(y).(select2(on, y*(1 - _approach(_landing)), 1))) ~ _;
+            pressed(twist) = on, bow_speed, max(1e-12, force), twist, open, aside, d - middle, g, v(2), travel, warmth', on > on', move, give, si.bus(H)
+                : ondemand(_hairs(I, s)) : *(on*give), par(k, H, *(on/z2));
+        };
+        // a light finger, on the nut's side of the bow
+        rub = C.touch(s) : si.smooth(exp(0 - 1/(_landing*ma.SR)));
+        offset = int(floor(C.touch_place(s)));
+        farther = max(middle + c(1) + 2, min(d - offset, L - 1));
+        share(x) = (rub > 1e-6)*y/(1 + y) with { y = rub/z2*x; };
+        part = C.touch_place(s) - offset;
+        heard(i, p) = nude(i, p) + gone(i)(t - p) with { nude(i, p) = rwtable(N, 0.0, int(t + L)' & (N - 1), nut_wave(i), int(t + p) & (N - 1))*((age + p < L1) | (age + p >= L)); };
+        finger(i) = _rubbed(N, share(1 - part), share(part), farther, _big, heard(i, farther), heard(i, farther - 1));
+        // tension
+        total = fi.integrator(a(0)*a(0) + a(1)*a(1));
+        energy = total - total@(min(period, I.window - 1));
+        smooth = (\(y).(y + (energy - y)*0.5/period)) ~ _;
+        least = 3 + g; long = far + bend;
+        delay = max(least, long - max(0, min(stretch*smooth, min(0.08*period, long - least))));
+        whole = int(delay) - 2;
+        taps = it.lagrangeCoeffs(5, (0, 1, 2, 3, 4, 5), delay - whole);
+        nut(i) = par(k, 6, away(i, d + whole + k)), taps : ro.interleave(6, 2) : par(k, 6, *) :> filters;
+        filters = seq(m, ba.take(s + 1, I.sections), _dispersion(m < sections, v(I.at_ap1 + m), v(I.at_ap2 + m), 0, 0))
+            : _loss(ba.take(s + 1, I.taps), \(k).(v(I.at_loss + k)), _big, 0) : *(-1);
+        // the hand
+        damper = (\(y).(y + _approach(_landing)*(C.damp(s) - y))) ~ _;
+        open = 1/(1 + damper/z2);
+    };
+};
+
+//----------------`(vs.)bowed`--------------------------------
+// The strings of a violin, a viola, a cello or a contrabass, each under a bow of its own, and its body: the pressure at 1 m in Pa,
+// then the energy of each string. faust-rs only.
+//
+// Each string has six inputs: the three of `plucked`, then the speed of the bow in m/s, whose sign is its direction, its force in N, and
+// its place, in samples from the usual one towards the nut. The bow is off the string at 0 N.
+//
+// #### Usage
+//
+// ```
+// si.bus(6*I.strings) : bowed(I, C) : _, si.bus(I.strings)
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `C`: the controls, see [The controls of a program](#the-controls-of-a-program-c)
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// violin = library("violin.lib");
+// h = library("host.lib");
+// bowed_test = par(s, violin.strings, (0, 0, 0, 0.2*(s == 2), 0.5*(s == 2), 0)) : vs.bowed(violin, h.bowing(violin));
+// ```
+//------------------------------------------------------------
+declare bowed author "Grame, after VibeStrings by Pemace Electro";
+declare bowed license "GPL-3.0-only";
+bowed(I, C) = (turn ~ si.bus(2*S + R)) : si.block(2*S + R), si.bus(1 + S)
+with {
+    S = I.strings;
+    R = I.directions;
+    turn = route(8*S + R, 8*S + R, par(s, S, par(j, 2, (2*s + j + 1, 8*s + j + 1)), par(j, 6, (2*S + R + 6*s + j + 1, 8*s + 2 + j + 1))), par(r, R, (2*S + r + 1, 8*S + r + 1)))
+        : par(s, S, one(s)), si.bus(R)
+        : route(3*S + R, 3*S + R, par(s, S, par(j, 2, (3*s + j + 1, 2*s + j + 1)), (3*s + 3, 2*S + R + s + 1)), par(r, R, (3*S + r + 1, 2*S + r + 1)))
+        : _bridge(I, still), si.bus(S)
+        : route(R + 2*S + 1 + S, 2*S + R + 1 + S, par(r, R, (r + 1, 2*S + r + 1)), par(j, 2*S, (R + j + 1, j + 1)), par(j, 1 + S, (R + 2*S + j + 1, 2*S + R + j + 1)));
+    one(s) = \(lx, ly, bend, ex, ey, speed, force, place).(_bowed_string(I, C, s, lx, ly, bend, ex, ey, speed, force, place));
+    // no finger pulls these strings
+    still = environment { mute = C.mute; hit(s) = 0; force(s) = 0; across(s) = 0; along(s) = 0; share(s) = 0; };
+};
+
+//****************************** Internal: hands ******************************
+_clip(low, high, x) = max(low, min(high, x));
+_ramp(t, t0, x0, t1, x1) = x0 + (x1 - x0)*_clip(0, 1, (t - t0)/max(1e-9, t1 - t0));
+_seconds(trigger) = _since(trigger)/ma.SR;
+_ever(x) = x : max ~ _;
+// goes to x in some tau seconds, and is there already when `now` is not 0; smoothed: there at the first sample
+_settle(tau, now, x) = (\(y).(select2(now, y + _approach(tau)*(x - y), x))) ~ _;
+_smoothed(tau) = _settle(tau, ba.time == 0);
+// one finger on a neck: which string and which stop a key asks for, and what the string gets from them. landing: s, for a finger to come
+// down on a string that sounds
+_finger(I, key, gate, landing) = environment {
+    open(s) = ba.take(s + 1, I.tuning);
+    // the highest string that has this key: the stop nearest to the nut
+    chosen(s) = low(s, s == 0) & high(s, s + 1 < I.strings) with { low(s, 0) = key >= open(s); low(s, 1) = 1; high(s, 0) = 1; high(s, 1) = key < open(s + 1); };
+    on(s) = (gate > 0) & chosen(s);
+    comes(s) = on(s) > on(s)';
+    leaves(s) = on(s) < on(s)';
+    reach(s) = ba.take(s + 1, I.reach);
+    stop(s) = key - open(s) : _clip(0, reach(s)) : int : ba.sAndH(on(s));
+    // of the coefficients
+    set(s) = (stop(s) > 0)*min(1 + int((stop(s) - 1)/I.step), 1 + int((reach(s) - 1)/I.step));
+    // cents above the open string, with the correction of this stop
+    pitch(s) = select2((landing > 0) & (_seconds(leaves(s)) < 1), target, glide ~ _)
+    with {
+        target = 100*stop(s) + (I.cents, int(s*I.stops + min(stop(s), I.stops - 1)) : rdtable);
+        new = target != target';
+        glide(y) = _ramp(_seconds(new), 0, ba.sAndH(new, y), landing, target);
+    };
+    // samples to add to the delay for so many cents above the open string
+    delay(s, cents) = (1 - part)*table(place) + part*table(place + 1)
+    with {
+        v(j) = _value(I, s, set(s), j);
+        table(k) = I.bends, int(v(9)) + k : rdtable;
+        first_stop = (set(s) > 0)*(1 + (set(s) - 1)*I.step);
+        at = _clip(0, v(10) - 1, (cents - 100*first_stop - v(11))/5);
+        place = int(min(at, v(10) - 2));
+        part = at - place;
+    };
+};
+
+//==============================Instruments to play=======================================
+//
+// One key at a time. The highest string that has the key plays it, with the stop nearest to the nut; the other strings ring on.
+//
+// They have the forces, the speeds and the places of the hands of VibeStrings for a normal stroke or a normal pluck. The plugin and the web page have the whole of
+// these hands, in C++: several notes together, positions on the neck, other articulations.
+//
+// * `bowed_ui`
+// * `plucked_ui`
+// * `electric_ui`
+// * `bowedPlayer`
+// * `pluckedPlayer`
+// * `electricPlayer`
+// * `keyPlucks`
+//
+//==========================================================================================
+
+//----------------`(vs.)keyPlucks`--------------------------------
+// What a finger or a pick gives to the strings when a key is played: a `C` for `plucked` and `electric`, which also has `f.pitch(s)`, the pitch of a
+// string in cents above the open one, and `f.delay(s, cents)`, its input that gives this pitch. For programs of faust-rs only.
+//
+// A string is plucked when the gate opens and when the key changes while it is open. When it closes, the hand stops the string.
+//
+// #### Usage
+//
+// ```
+// C = keyPlucks(I, key, velocity, gate)
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `key`: MIDI key, a whole number; the highest string that has it is played
+// * `velocity`: 1 to 127; the forces of the instrument are for 100
+// * `gate`: the note starts when it becomes positive, and stops at 0
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// guitar = library("classical_guitar.lib");
+// plucks = vs.keyPlucks(guitar, 52, 100, 1);
+// keyPlucks_test = par(s, guitar.strings, (plucks.f.delay(s, plucks.f.pitch(s)), 0, 0)) : vs.plucked(guitar, plucks);
+// ```
+//------------------------------------------------------------
+declare keyPlucks author "Grame, after VibeStrings by Pemace Electro";
+declare keyPlucks license "GPL-3.0-only";
+keyPlucks(I, key, velocity, gate) = environment {
+    f = _finger(I, key, gate, 0);
+    mute = 0;
+    set = f.set;
+    hit(s) = f.on(s) & (f.comes(s) | (key != key'));
+    force(s) = ba.take(s + 1, I.pluck_force)*max(0.1, velocity/100) : ba.sAndH(hit(s));
+    across(s) = cos(I.pluck_angle);
+    along(s) = sin(I.pluck_angle);
+    share(s) = min(_value(I, s, set(s), 0)*2*_value(I, s, set(s), 7)/ma.SR, 0.45);
+    law(s, j) = ba.take(3*s + j + 1, I.pluck_law);
+    stiffness(s) = law(s, 0);
+    exponent(s) = law(s, 1);
+    crush(s) = law(s, 2);
+    samples(s) = max(1, 2*ba.take(s + 1, I.impedance)*ba.take(s + 1, I.pluck_slip)*pow(force(s)/2.5, 1/exponent(s))/max(1e-9, force(s))*ma.SR);
+    depth(s) = pow(force(s)/stiffness(s), 1/exponent(s));
+    damp(s) = I.pluck_damping*_ever(f.on(s))*(1 - f.on(s));
+    touch(s) = 0;
+    touch_place(s) = 0;
+};
+_strings_of(I, C, bend) = par(s, I.strings, (C.f.delay(s, C.f.pitch(s) + 100*bend), 0, 0));
+
+//----------------`(vs.)pluckedPlayer`--------------------------------
+// A plucked instrument played from signals. faust-rs only.
+//
+// The sound is the pressure times `I.gain`, the level that VibeStrings gives to the instrument.
+//
+// #### Usage
+//
+// ```
+// pluckedPlayer(I, key, velocity, gate, bend) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `key`: MIDI key, a whole number; the highest string that has it is played
+// * `velocity`: 1 to 127; the forces of the instrument are for 100
+// * `gate`: the note starts when it becomes positive, and stops at 0
+// * `bend`: semitones, for all the strings
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// guitar = library("classical_guitar.lib");
+// pluckedPlayer_test = vs.pluckedPlayer(guitar, 52, 100, 1, 0);
+// ```
+//------------------------------------------------------------
+declare pluckedPlayer author "Grame, after VibeStrings by Pemace Electro";
+declare pluckedPlayer license "GPL-3.0-only";
+pluckedPlayer(I, key, velocity, gate, bend) = _strings_of(I, C, bend) : plucked(I, C) : *(I.gain), si.block(I.strings)
+with { C = keyPlucks(I, key, velocity, gate); };
+
+//----------------`(vs.)electricPlayer`--------------------------------
+// An electric guitar or bass played from signals, as heard on its cable, without an amplifier. faust-rs only.
+//
+// #### Usage
+//
+// ```
+// electricPlayer(I, K, key, velocity, gate, bend) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `K`: the knobs, as those of `guitarCircuit`
+// * `key`: MIDI key, a whole number; the highest string that has it is played
+// * `velocity`: 1 to 127; the forces of the instrument are for 100
+// * `gate`: the note starts when it becomes positive, and stops at 0
+// * `bend`: semitones, for all the strings
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// electricGuitar = library("electric_single_coils.lib");
+// knobs = environment { volume = 1; tone = 0.5; selected(k) = k == 0; level(k) = 1; };
+// electricPlayer_test = vs.electricPlayer(electricGuitar, knobs, 52, 100, 1, 0);
+// ```
+//------------------------------------------------------------
+declare electricPlayer author "Grame, after VibeStrings by Pemace Electro";
+declare electricPlayer license "GPL-3.0-only";
+electricPlayer(I, K, key, velocity, gate, bend) = _strings_of(I, C, bend) : electric(I, C, K) : *(I.gain), si.block(I.strings + I.pickups)
+with { C = keyPlucks(I, key, velocity, gate); };
+
+//----------------`(vs.)bowedPlayer`--------------------------------
+// A bowed instrument played from signals. faust-rs only.
+//
+// A stroke begins when the gate opens, in the other direction each time. While the gate is open, a new key is played legato in the same stroke, and the bow turns
+// when it comes to its end.
+//
+// #### Usage
+//
+// ```
+// bowedPlayer(I, key, velocity, gate, bend, vibrato, bow_place) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+// * `key`: MIDI key, a whole number; the highest string that has it is played
+// * `velocity`: 1 to 127; the forces of the instrument are for 100
+// * `gate`: the note starts when it becomes positive, and stops at 0
+// * `bend`: semitones, for all the strings
+// * `vibrato`: 0 to 1, its depth; it comes a little after the note, on a stopped string
+// * `bow_place`: 0, on the fingerboard, to 1, near the bridge; 0.5 is the usual place
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// violin = library("violin.lib");
+// bowedPlayer_test = vs.bowedPlayer(violin, 69, 100, 1, 0, 0.5, 0.5);
+// ```
+//------------------------------------------------------------
+declare bowedPlayer author "Grame, after VibeStrings by Pemace Electro";
+declare bowedPlayer license "GPL-3.0-only";
+bowedPlayer(I, key, velocity, gate, bend, vibrato, bow_place) = par(s, I.strings, under(s)) : bowed(I, C) : *(I.gain), si.block(I.strings)
+with {
+    f = _finger(I, key, gate, 0.008);
+    C = environment { mute = 0; set = f.set; hair(s) = 0; damp(s) = I.bow_damping*_ever(f.leaves(s))*(1 - f.on(s))*(_seconds(f.leaves(s)) > 0.03); touch(s) = 0; touch_place(s) = 0; };
+    under(s) = f.delay(s, f.pitch(s) + 100*bend + sway), 0, 0, speed, force, spot
+    with {
+        begins = f.comes(s);
+        goes = f.leaves(s);
+        turns = turning & f.on(s) & (begins == 0);
+        event = begins | goes | turns;
+        what = select3(begins + 2*turns, 0, 1, 2) : ba.sAndH(event);         // the bow is off the string, comes on it, turns
+        by_kind(off, on, turned) = select3(what, off, on, turned);
+        // from the present value, or `start` on a string that the bow meets, through three points
+        track(start, x1, x2, x3) = step ~ _
+        with {
+            step(y) = select2(t < t1, select2(t < t2, _ramp(t, t2, x2, t3, x3), _ramp(t, t1, x1, t2, x2)), _ramp(t, 0, ba.sAndH(event, select2(begins, y, start)), t1, x1));
+            t = _seconds(event);
+            t1 = by_kind(0.03, quick, 0.35*slow);
+            t2 = by_kind(0.03, quick + hold, slow);
+            t3 = by_kind(0.03, quick + 0.12, slow + 0.1);
+        };
+        rise(haste) = max(haste*ba.take(s + 1, I.bow_rise), ba.take(s + 1, I.bow_least_rise));
+        loud = _clip(0, 1, (attack - 96)/31);                                  // a loud attack: the bow catches the string, then lets go
+        quick = (1 - 0.5*loud)*rise(1.5 - 0.7*attack/127);
+        slow = rise(1.5);
+        grip = loud*ba.take(s + 1, I.bow_grip);
+        hold = 0.03*(grip > 0);
+        bite = I.bow_bite*(0.85 + 0.25*attack/127);
+        meets = moving + (0.7 - moving)*exp(0 - _seconds(goes)/0.08) with { moving = ba.take(1, I.bow_landing); };
+        v = way*pow(min(1, nearer), 0.75);
+        speed = track(meets*v, by_kind(0, 0.9*v, 0), by_kind(0, (0.9 + 0.1*hold/0.12)*v, 0.9*v), by_kind(0, v, v))*I.bow_speed*pow(level, 0.7);
+        force = track(ba.take(2, I.bow_landing)*w, by_kind(0, (bite + grip)*w, 0.7*w), by_kind(0, bite*w, w), by_kind(0, 1.05*w, 1.05*w))*pow(level, 0.8);
+        // the bow follows a string that gets shorter: nearer to the bridge, and lighter
+        w = ba.take(s + 1, I.bow_force)*pow(2, 0 - f.stop(s)*I.bow_relief/12)*(1 - (1 - I.bow_high)*_clip(0, 1, (f.stop(s) - 10)/3))
+            *pow(nearer, select2(nearer < 1, 0 - 1.2, 0 - 0.5)) : _settle(0.01, begins);
+        usual = ba.take(s + 1, I.bow_place);
+        spot = (abs(at - 1) > 0.02)*(_value(I, s, f.set(s), 0) - at*usual/_value(I, s, f.set(s), 8))
+        with { at = nearer*pow(2, 0 - max(0, f.stop(s) - 12)/12) : _settle(0.03, ba.time == 0); };
+        // the hand waits, then the vibrato grows, below the pitch rather than above it
+        sway = 0 - 2*vibrato*I.vibrato_cents*(f.stop(s) > 0)*_clip(0, 1, (_seconds(f.stop(s) != f.stop(s)' | begins) - 0.12)/0.3)*(0.35 + sin(2*ma.PI*phase)) : si.smooth(ba.tau2pole(0.02));
+    };
+    phase = (+(I.vibrato_rate/ma.SR) : ma.frac) ~ _;
+    nearer = select2(bow_place < 0.5, pow(1.7, 2*bow_place - 1), pow(0.4, 1 - 2*bow_place));
+    // strokes: one for each time the gate opens, and the bow turns at its end
+    starts = gate > gate';
+    attack = velocity : ba.sAndH(starts);
+    level = max(0.25, velocity/90) : _settle(0.04, starts);
+    turning = (((_ + 1)*(starts == 0) <: *(_ <= int(I.bow_longest*ma.SR))) ~ _) == 0 : &(starts == 0);
+    way = (\(d).((d + (d == 0))*(1 - 2*(starts | turning)))) ~ _;
+};
+
+//----------------`(vs.)plucked_ui`--------------------------------
+// A plucked instrument with its controls: `pluckedPlayer`, a volume and `softEnd`. faust-rs only.
+//
+// The sample rate must be `I.rate`. The controls are those of a keyboard: `key`, `velocity`, `gate`, `bend`, `volume`.
+//
+// #### Usage
+//
+// ```
+// plucked_ui(I) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+//
+// #### Example
+//
+// ```
+// vs = library("vibestrings.lib");
+// process = vs.plucked_ui(library("folk_guitar.lib"));
+// ```
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// guitar = library("classical_guitar.lib");
+// plucked_ui_test = vs.plucked_ui(guitar);
+// ```
+//------------------------------------------------------------
+declare plucked_ui author "Grame, after VibeStrings by Pemace Electro";
+declare plucked_ui license "GPL-3.0-only";
+plucked_ui(I) = pluckedPlayer(I, _ui_key(I), _ui_velocity, _ui_gate, _ui_bend) : *(_ui_volume) : softEnd;
+//----------------`(vs.)electric_ui`--------------------------------
+// An electric guitar or bass with its controls: `electricPlayer`, a volume and `softEnd`. faust-rs only.
+//
+// The sample rate must be `I.rate`. The controls are those of a keyboard: `key`, `velocity`, `gate`, `bend`, `volume`, and those
+// of the guitar: `guitar volume`, `tone`, `pickup switch`.
+//
+// #### Usage
+//
+// ```
+// electric_ui(I) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+//
+// #### Example
+//
+// ```
+// vs = library("vibestrings.lib");
+// process = vs.electric_ui(library("two_coil_bass.lib"));
+// ```
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// electricGuitar = library("electric_single_coils.lib");
+// electric_ui_test = vs.electric_ui(electricGuitar);
+// ```
+//------------------------------------------------------------
+declare electric_ui author "Grame, after VibeStrings by Pemace Electro";
+declare electric_ui license "GPL-3.0-only";
+electric_ui(I) = electricPlayer(I, knobs, _ui_key(I), _ui_velocity, _ui_gate, _ui_bend) : *(_ui_volume) : softEnd
+with {
+    knobs = environment {
+        volume = hslider("h:[2]guitar/[0]guitar volume", 1, 0, 1, 0.001) : fade;
+        tone = hslider("h:[2]guitar/[1]tone", 1, 0, 1, 0.001) : fade;
+        selected(k) = I.position_pickups, position*I.pickups + k : rdtable : _smoothed(0.01);
+        position = hslider("h:[2]guitar/[2]pickup switch", I.usual_position, 0, I.positions - 1, 1) : int;
+        level(k) = 1;
+        fade = _smoothed(0.005);
+    };
+};
+//----------------`(vs.)bowed_ui`--------------------------------
+// A bowed instrument with its controls: `bowedPlayer`, a volume and `softEnd`. faust-rs only.
+//
+// The sample rate must be `I.rate`. The controls are those of a keyboard: `key`, `velocity`, `gate`, `bend`, `volume`, `vibrato` and `bow place`.
+//
+// #### Usage
+//
+// ```
+// bowed_ui(I) : _
+// ```
+//
+// Where:
+//
+// * `I`: the numbers of the instrument, a library of `dsp/`
+//
+// #### Example
+//
+// ```
+// vs = library("vibestrings.lib");
+// process = vs.bowed_ui(library("cello.lib"));
+// ```
+//
+// #### Test
+//
+// ```
+// vs = library("vibestrings.lib");
+// violin = library("violin.lib");
+// bowed_ui_test = vs.bowed_ui(violin);
+// ```
+//------------------------------------------------------------
+declare bowed_ui author "Grame, after VibeStrings by Pemace Electro";
+declare bowed_ui license "GPL-3.0-only";
+bowed_ui(I) = bowedPlayer(I, _ui_key(I), _ui_velocity, _ui_gate, _ui_bend, vibrato, place) : *(_ui_volume) : softEnd
+with {
+    vibrato = hslider("h:[2]bow/[0]vibrato[midi:ctrl 1]", 0.5, 0, 1, 0.001) : _smoothed(0.02);
+    place = hslider("h:[2]bow/[1]bow place[midi:ctrl 74]", 0.5, 0, 1, 0.001);
+};
+
+//****************************** Internal: the controls of a keyboard ******************************
+_ui_key(I) = hslider("h:[0]note/[0]key", int((2*I.low_key + I.high_key)/3), I.low_key, I.high_key, 1) : int;
+_ui_velocity = hslider("h:[0]note/[1]velocity", 100, 1, 127, 1);
+_ui_gate = button("h:[0]note/[2]gate");
+_ui_bend = hslider("h:[1]hand/[0]bend[unit:semitones][midi:pitchwheel]", 0, -2, 2, 0.001) : _smoothed(0.005);
+_ui_volume = hslider("h:[1]hand/[1]volume[unit:dB]", 0, -60, 12, 0.1) : ba.db2linear : _smoothed(0.02);

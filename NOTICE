@@ -1,0 +1,42 @@
+Faust VibeStrings
+=================
+
+Copyright (C) 2026 Pemace Electro (VibeStrings: the model, the instruments, the
+hands, the halls)
+Copyright (C) 2026 Stéphane Letz (GRAME) (the Faust port, its plugin and its
+web page)
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, as published by the
+Free Software Foundation (SPDX: GPL-3.0-only). It is distributed in the hope
+that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file
+LICENSE, or https://www.gnu.org/licenses/.
+
+The port is a modified version of VibeStrings (the commit of
+reference/UPSTREAM_COMMIT), made in December 2026: its signal processing
+rewritten in Faust (dsp/), its hands adapted to it (plugin/third_party/
+vibestrings), ten of its instruments converted (instruments/, dsp/), a new
+plugin (plugin/) and a new web page (web/).
+dsp/roomreverb.lib and dsp/roomtables.lib come from Faust VibeReverb, the Faust
+port of VibeReverb, by the same author, GPL-3.0-only.
+The phrases of music/phrases.txt are public domain tunes, and a few written for
+this project.
+
+Patents: docs/PATENTS.md of VibeStrings compares the methods it uses with the
+patents its author knows of. It is a preliminary technical screening, not a
+legal opinion, and it leaves points open. Among them, it finds two families
+close to the engine of the strings: US 8,530,736 (Yamaha, United States and
+Japan) and EP 3 800 630 (Casio, in force in France). The port uses the same
+methods. Read it before you distribute or sell something made with this code:
+https://github.com/pemaceelectro-cmd/vibestrings/blob/main/docs/PATENTS.md
+
+The binaries of the plugin also contain:
+
+- iPlug2, Copyright (C) the iPlug 2 Developers (zlib-like license), with the
+  libraries it includes, among them NanoVG and MetalNanoVG (zlib), RtAudio and
+  RtMidi (MIT), and nlohmann/json (MIT): https://github.com/iPlug2/iPlug2
+- the VST3 SDK, Copyright (C) Steinberg Media Technologies GmbH (MIT license).
+  VST is a trademark of Steinberg Media Technologies GmbH.
+- CLAP and clap-helpers, Copyright (C) Alexandre Bique (MIT license).
+- the Roboto font, Copyright (C) Google (Apache License 2.0).

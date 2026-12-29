@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1026" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">The structure of the physical model of vibestrings.lib</title>
+  <desc id="desc">The hands choose a stop, pluck or bow. A string is two delay lines, between the nut and the contact point and between this point and the bridge, on two axes; dispersion and losses are at the nut. A finger, a pick or a bow pushes the string at the contact point; the energy of the string raises its pitch. The bridge joins all the strings and the modes of the body, whose sum is the sound. On an electric guitar, pickups hear the speed of the strings, and the circuit goes to the cable. The plugin and the page add a hall.</desc>
+  <style>
+    text { fill: #24292f; font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { fill: #57606a; font-style: italic }
+    .l { fill: #57606a; font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { fill: #b0440a; font-weight: bold }
+    .f { fill: #57606a }
+    .b1 { fill: #fdf0e2 } .b2 { fill: #e6eff9 } .b3 { fill: #e9f4e6 } .b4 { fill: #f0ebf7 } .b5 { fill: #f3f1ea }
+    .box { fill: #ffffff; stroke: #6e7781; stroke-width: 1.2 }
+    .key { stroke: #24292f; stroke-width: 2.2 }
+    .s { fill: none; stroke: #24292f; stroke-width: 1.8 }
+    .c { fill: none; stroke: #b0440a; stroke-width: 1.6; stroke-dasharray: 5 4 }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#24292f"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b0440a"/></marker>
+  </defs>
+  <rect width="1000" height="1026" fill="#ffffff"/>
+  <rect x="10" y="10" width="980" height="144" rx="10" class="b1"/>
+  <rect x="10" y="176" width="980" height="318" rx="10" class="b2"/>
+  <rect x="10" y="516" width="980" height="146" rx="10" class="b3"/>
+  <rect x="10" y="684" width="980" height="146" rx="10" class="b4"/>
+  <rect x="10" y="852" width="980" height="122" rx="10" class="b5"/>
+  <text x="34" y="34" class="bt" text-anchor="start">Hands</text>
+  <text x="974" y="34" class="rate" text-anchor="end">control C · keyPlucks, bowedPlayer, or a host</text>
+  <rect x="34" y="46" width="210" height="94" rx="7" class="box"/>
+  <text x="139.0" y="72.5" class="t" text-anchor="middle">Left hand</text>
+  <text x="139.0" y="90.5" class="d" text-anchor="middle">the stop: a set of numbers</text>
+  <text x="139.0" y="107.5" class="k" text-anchor="middle">tuning, reach, step</text>
+  <text x="139.0" y="124.5" class="k" text-anchor="middle">bends, cents</text>
+  <rect x="274" y="46" width="210" height="94" rx="7" class="box"/>
+  <text x="379.0" y="72.5" class="t" text-anchor="middle">Right hand</text>
+  <text x="379.0" y="90.5" class="d" text-anchor="middle">how it plucks</text>
+  <text x="379.0" y="107.5" class="k" text-anchor="middle">pluck_force, pluck_law</text>
+  <text x="379.0" y="124.5" class="k" text-anchor="middle">pluck_slip, pluck_angle</text>
+  <rect x="514" y="46" width="210" height="94" rx="7" class="box"/>
+  <text x="619.0" y="72.5" class="t" text-anchor="middle">Bow arm</text>
+  <text x="619.0" y="90.5" class="d" text-anchor="middle">strokes and turns</text>
+  <text x="619.0" y="107.5" class="k" text-anchor="middle">bow_speed, bow_force</text>
+  <text x="619.0" y="124.5" class="k" text-anchor="middle">bow_place, bow_longest</text>
+  <rect x="754" y="46" width="220" height="94" rx="7" class="box"/>
+  <text x="864.0" y="81.0" class="t" text-anchor="middle">Light finger</text>
+  <text x="864.0" y="99.0" class="d" text-anchor="middle">on a node: a harmonic</text>
+  <text x="864.0" y="116.0" class="f" text-anchor="middle">C.touch, C.touch_place</text>
+  <text x="34" y="200" class="bt" text-anchor="start">A string</text>
+  <text x="160" y="200" class="rate" text-anchor="start">audio rate · 4 to 6, two axes</text>
+  <rect x="34" y="216" width="170" height="96" rx="7" class="box"/>
+  <text x="119.0" y="252.0" class="t" text-anchor="middle">Nut</text>
+  <text x="119.0" y="270.0" class="d" text-anchor="middle">the end of the string</text>
+  <text x="119.0" y="287.0" class="d" text-anchor="middle">sends the wave back</text>
+  <rect x="34" y="366" width="170" height="106" rx="7" class="box"/>
+  <text x="119.0" y="390.0" class="t" text-anchor="middle">Filters</text>
+  <text x="119.0" y="408.0" class="d" text-anchor="middle">dispersion: all-passes</text>
+  <text x="119.0" y="425.0" class="d" text-anchor="middle">losses: a FIR</text>
+  <text x="119.0" y="442.0" class="k" text-anchor="middle">sections, taps</text>
+  <text x="119.0" y="459.0" class="k" text-anchor="middle">coefficients</text>
+  <rect x="244" y="216" width="130" height="96" rx="7" class="box"/>
+  <text x="309.0" y="243.5" class="t" text-anchor="middle">Nut side</text>
+  <text x="309.0" y="261.5" class="d" text-anchor="middle">two delay lines,</text>
+  <text x="309.0" y="278.5" class="d" text-anchor="middle">one each way</text>
+  <text x="309.0" y="295.5" class="k" text-anchor="middle">size</text>
+  <rect x="420" y="216" width="262" height="116" rx="7" class="box key"/>
+  <text x="551.0" y="245.0" class="t" text-anchor="middle">Contact point</text>
+  <text x="551.0" y="263.0" class="d" text-anchor="middle">the finger or the pick slips off,</text>
+  <text x="551.0" y="280.0" class="d" text-anchor="middle">Newton steps on F = K dᵖ (1 + h d′);</text>
+  <text x="551.0" y="297.0" class="d" text-anchor="middle">or the hairs of the bow stick and slip</text>
+  <text x="551.0" y="314.0" class="k" text-anchor="middle">impedance</text>
+  <rect x="420" y="366" width="262" height="106" rx="7" class="box key"/>
+  <text x="551.0" y="398.5" class="t" text-anchor="middle">Under the bow</text>
+  <text x="551.0" y="416.5" class="d" text-anchor="middle">groups of hairs, warm rosin, twist</text>
+  <text x="551.0" y="433.5" class="k" text-anchor="middle">groups, hair, hair_stiffness</text>
+  <text x="551.0" y="450.5" class="k" text-anchor="middle">friction, heat</text>
+  <rect x="728" y="216" width="130" height="96" rx="7" class="box"/>
+  <text x="793.0" y="243.5" class="t" text-anchor="middle">Bridge side</text>
+  <text x="793.0" y="261.5" class="d" text-anchor="middle">two delay lines,</text>
+  <text x="793.0" y="278.5" class="d" text-anchor="middle">one each way</text>
+  <text x="793.0" y="295.5" class="k" text-anchor="middle">size</text>
+  <rect x="728" y="366" width="246" height="106" rx="7" class="box"/>
+  <text x="851.0" y="390.0" class="t" text-anchor="middle">Tension</text>
+  <text x="851.0" y="408.0" class="d" text-anchor="middle">the energy of the last period</text>
+  <text x="851.0" y="425.0" class="d" text-anchor="middle">makes the string shorter:</text>
+  <text x="851.0" y="442.0" class="d" text-anchor="middle">the pitch rises with the level</text>
+  <text x="851.0" y="459.0" class="k" text-anchor="middle">window</text>
+  <path d="M139 140 L139 216" class="c" marker-end="url(#c)"/>
+  <path d="M379 140 L379 190 L490 190 L490 216" class="c" marker-end="url(#c)"/>
+  <path d="M619 140 L619 216" class="c" marker-end="url(#c)"/>
+  <path d="M864 140 L864 180 L793 180 L793 216" class="c" marker-end="url(#c)"/>
+  <path d="M374 246 L420 246" class="s" marker-end="url(#s)"/>
+  <path d="M420 286 L374 286" class="s" marker-end="url(#s)"/>
+  <path d="M244 286 L204 286" class="s" marker-end="url(#s)"/>
+  <path d="M119 312 L119 366" class="s" marker-end="url(#s)"/>
+  <path d="M204 419 L309 419 L309 312" class="s" marker-end="url(#s)"/>
+  <path d="M682 246 L728 246" class="s" marker-end="url(#s)"/>
+  <path d="M728 286 L682 286" class="s" marker-end="url(#s)"/>
+  <path d="M551 332 L551 366" class="s"/>
+  <path d="M793 312 L793 366" class="s" marker-end="url(#s)"/>
+  <text x="803" y="344" class="l" text-anchor="start">energy</text>
+  <path d="M728 419 L705 419 L705 350 L340 350 L340 312" class="c" marker-end="url(#c)"/>
+  <text x="400" y="344" class="l" text-anchor="middle">length</text>
+  <path d="M858 246 L990 246 L990 506 L300 506 L300 552" class="s" marker-end="url(#s)"/>
+  <text x="34" y="540" class="bt" text-anchor="start">Bridge and body</text>
+  <text x="34" y="566" class="rate" text-anchor="start">audio rate</text>
+  <text x="34" y="584" class="f" text-anchor="start">bodyModes</text>
+  <rect x="180" y="552" width="250" height="96" rx="7" class="box key"/>
+  <text x="305.0" y="579.5" class="t" text-anchor="middle">Bridge</text>
+  <text x="305.0" y="597.5" class="d" text-anchor="middle">one linear system, no delay:</text>
+  <text x="305.0" y="614.5" class="d" text-anchor="middle">forces and speeds in 1 to 3 directions</text>
+  <text x="305.0" y="631.5" class="k" text-anchor="middle">bridge, directions</text>
+  <rect x="520" y="552" width="240" height="96" rx="7" class="box"/>
+  <text x="640.0" y="588.0" class="t" text-anchor="middle">Modes of the body</text>
+  <text x="640.0" y="606.0" class="d" text-anchor="middle">4 to 588 resonances</text>
+  <text x="640.0" y="623.0" class="k" text-anchor="middle">modal, bodies (mute)</text>
+  <rect x="850" y="552" width="124" height="96" rx="7" class="box"/>
+  <text x="912.0" y="588.0" class="t" text-anchor="middle">Sound</text>
+  <text x="912.0" y="606.0" class="d" text-anchor="middle">Pa at 1 m</text>
+  <text x="912.0" y="623.0" class="k" text-anchor="middle">gain</text>
+  <path d="M430 584 L520 584" class="s" marker-end="url(#s)"/>
+  <path d="M520 620 L430 620" class="s" marker-end="url(#s)"/>
+  <text x="475" y="577" class="l" text-anchor="middle">force</text>
+  <text x="475" y="637" class="l" text-anchor="middle">speed</text>
+  <path d="M760 600 L850 600" class="s" marker-end="url(#s)"/>
+  <text x="805" y="593" class="l" text-anchor="middle">pressure</text>
+  <path d="M400 552 L400 528 L984 528 L984 282 L858 282" class="s" marker-end="url(#s)"/>
+  <text x="690" y="544" class="l" text-anchor="middle">the bridge moves the end of every string: they all ring</text>
+  <text x="34" y="708" class="bt" text-anchor="start">Electric guitar</text>
+  <text x="974" y="708" class="rate" text-anchor="end">audio rate · pickupFlux, guitarCircuit</text>
+  <rect x="180" y="720" width="250" height="96" rx="7" class="box key"/>
+  <text x="305.0" y="747.5" class="t" text-anchor="middle">Pickups</text>
+  <text x="305.0" y="765.5" class="d" text-anchor="middle">the slope of the field × the speed,</text>
+  <text x="305.0" y="782.5" class="d" text-anchor="middle">over the length of the magnet</text>
+  <text x="305.0" y="799.5" class="k" text-anchor="middle">coil_law, coil_weight</text>
+  <rect x="520" y="720" width="240" height="96" rx="7" class="box"/>
+  <text x="640.0" y="747.5" class="t" text-anchor="middle">Circuit</text>
+  <text x="640.0" y="765.5" class="d" text-anchor="middle">coils, pots, capacitor, cable:</text>
+  <text x="640.0" y="782.5" class="d" text-anchor="middle">wave digital elements</text>
+  <text x="640.0" y="799.5" class="k" text-anchor="middle">coil_…, volume_pot, tone_pot</text>
+  <rect x="850" y="720" width="124" height="96" rx="7" class="box"/>
+  <text x="912.0" y="756.0" class="t" text-anchor="middle">Cable</text>
+  <text x="912.0" y="774.0" class="d" text-anchor="middle">the sound of</text>
+  <text x="912.0" y="791.0" class="d" text-anchor="middle">the instrument</text>
+  <path d="M430 768 L520 768" class="s" marker-end="url(#s)"/>
+  <text x="475" y="761" class="l" text-anchor="middle">voltage</text>
+  <path d="M760 768 L850 768" class="s" marker-end="url(#s)"/>
+  <path d="M258 312 L258 340 L16 340 L16 768 L180 768" class="s" marker-end="url(#s)"/>
+  <text x="26" y="761" class="l" text-anchor="start">speed of the string</text>
+  <text x="34" y="876" class="bt" text-anchor="start">Hall</text>
+  <text x="974" y="876" class="rate" text-anchor="end">the plugin and the page only, 48 kHz</text>
+  <rect x="180" y="888" width="250" height="74" rx="7" class="box"/>
+  <text x="305.0" y="913.0" class="t" text-anchor="middle">Room</text>
+  <text x="305.0" y="931.0" class="d" text-anchor="middle">of Faust VibeReverb</text>
+  <text x="305.0" y="948.0" class="f" text-anchor="middle">dsp/room.dsp, roomreverb.lib</text>
+  <rect x="520" y="888" width="240" height="74" rx="7" class="box"/>
+  <text x="640.0" y="921.5" class="t" text-anchor="middle">Microphones</text>
+  <text x="640.0" y="939.5" class="d" text-anchor="middle">seven arrays, four halls</text>
+  <rect x="850" y="888" width="124" height="74" rx="7" class="box"/>
+  <text x="912.0" y="930.0" class="t" text-anchor="middle">Stereo</text>
+  <path d="M430 925 L520 925" class="s" marker-end="url(#s)"/>
+  <path d="M760 925 L850 925" class="s" marker-end="url(#s)"/>
+  <path d="M974 600 L984 600 L984 838 L150 838 L150 925 L180 925" class="s" marker-end="url(#s)"/>
+  <path d="M912 816 L912 838" class="s"/>
+  <circle cx="912" cy="838" r="3.2" fill="#24292f"/>
+  <text x="34" y="1006" class="k" text-anchor="start">coil_law</text>
+  <text x="100" y="1006" class="d" text-anchor="start">number of the instrument I</text>
+  <text x="300" y="1006" class="f" text-anchor="start">C.touch</text>
+  <text x="360" y="1006" class="d" text-anchor="start">name in the library, or file</text>
+  <path d="M570 1002 L606 1002" class="s" marker-end="url(#s)"/>
+  <text x="614" y="1006" class="d" text-anchor="start">sound</text>
+  <path d="M690 1002 L726 1002" class="c" marker-end="url(#c)"/>
+  <text x="734" y="1006" class="d" text-anchor="start">control</text>
+</svg>

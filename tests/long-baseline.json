@@ -1,0 +1,32 @@
+{
+ "contrabass": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "Friction is chaotic: after some seconds, single and double precision do not play the same strokes any more, as two runs of VibeStrings that start 1e-14 apart. In this render one turn of the bow, in double, took the string badly for two seconds"
+ },
+ "split_coil_bass": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
+ },
+ "two_coil_bass": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
+ },
+ "viola": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
+ },
+ "violin": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
+ }
+}

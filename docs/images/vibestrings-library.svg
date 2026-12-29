@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">The functions and the files of vibestrings.lib</title>
+  <desc id="desc">violin.dsp and the other instruments call bowed_ui, plucked_ui or electric_ui, which add controls to bowedPlayer, pluckedPlayer and electricPlayer; these play bowed, plucked and electric with the gestures of a key. The programs of the plugin and of the page call bowed, plucked and electric with the controls of host.lib. All of them share bodyModes; electric adds pickupFlux and guitarCircuit. The numbers of an instrument are in a library of their own.</desc>
+  <style>
+    text { fill: #24292f; font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { fill: #57606a; font-style: italic }
+    .l { fill: #57606a; font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { fill: #b0440a; font-weight: bold }
+    .f { fill: #57606a }
+    .b1 { fill: #fdf0e2 } .b2 { fill: #e6eff9 } .b3 { fill: #e9f4e6 } .b4 { fill: #f0ebf7 } .b5 { fill: #f3f1ea }
+    .box { fill: #ffffff; stroke: #6e7781; stroke-width: 1.2 }
+    .key { stroke: #24292f; stroke-width: 2.2 }
+    .s { fill: none; stroke: #24292f; stroke-width: 1.8 }
+    .c { fill: none; stroke: #b0440a; stroke-width: 1.6; stroke-dasharray: 5 4 }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#24292f"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b0440a"/></marker>
+  </defs>
+  <rect width="1000" height="700" fill="#ffffff"/>
+  <rect x="10" y="10" width="980" height="98" rx="10" class="b1"/>
+  <rect x="10" y="134" width="980" height="176" rx="10" class="b2"/>
+  <rect x="10" y="336" width="980" height="98" rx="10" class="b3"/>
+  <rect x="10" y="460" width="980" height="98" rx="10" class="b4"/>
+  <rect x="10" y="584" width="980" height="74" rx="10" class="b5"/>
+  <text x="34" y="34" class="bt" text-anchor="start">Programs</text>
+  <rect x="34" y="42" width="570" height="54" rx="7" class="box"/>
+  <text x="319.0" y="65.5" class="t" text-anchor="middle">Fourteen instruments to play</text>
+  <text x="319.0" y="83.5" class="f" text-anchor="middle">violin.dsp, violin_pizz.dsp … two_coil_bass.dsp</text>
+  <rect x="640" y="42" width="334" height="54" rx="7" class="box"/>
+  <text x="807.0" y="65.5" class="t" text-anchor="middle">Plugin and web page</text>
+  <text x="807.0" y="83.5" class="f" text-anchor="middle">violin_host.dsp …, room.dsp</text>
+  <text x="34" y="158" class="bt" text-anchor="start">Instruments to play</text>
+  <rect x="34" y="170" width="170" height="50" rx="7" class="box"/>
+  <text x="119.0" y="191.5" class="t" text-anchor="middle">bowed_ui</text>
+  <text x="119.0" y="209.5" class="d" text-anchor="middle">its controls</text>
+  <rect x="234" y="170" width="170" height="50" rx="7" class="box"/>
+  <text x="319.0" y="191.5" class="t" text-anchor="middle">plucked_ui</text>
+  <text x="319.0" y="209.5" class="d" text-anchor="middle">its controls</text>
+  <rect x="434" y="170" width="170" height="50" rx="7" class="box"/>
+  <text x="519.0" y="191.5" class="t" text-anchor="middle">electric_ui</text>
+  <text x="519.0" y="209.5" class="d" text-anchor="middle">its controls</text>
+  <rect x="34" y="246" width="170" height="50" rx="7" class="box"/>
+  <text x="119.0" y="267.5" class="t" text-anchor="middle">bowedPlayer</text>
+  <text x="119.0" y="285.5" class="f" text-anchor="middle">key, velocity, gate …</text>
+  <rect x="234" y="246" width="170" height="50" rx="7" class="box"/>
+  <text x="319.0" y="267.5" class="t" text-anchor="middle">pluckedPlayer</text>
+  <text x="319.0" y="285.5" class="f" text-anchor="middle">key, velocity, gate …</text>
+  <rect x="434" y="246" width="170" height="50" rx="7" class="box"/>
+  <text x="519.0" y="267.5" class="t" text-anchor="middle">electricPlayer</text>
+  <text x="519.0" y="285.5" class="f" text-anchor="middle">key, velocity, gate …</text>
+  <rect x="820" y="246" width="154" height="50" rx="7" class="box"/>
+  <text x="897.0" y="267.5" class="t" text-anchor="middle">keyPlucks</text>
+  <text x="897.0" y="285.5" class="d" text-anchor="middle">of pluckedPlayer too</text>
+  <rect x="640" y="170" width="140" height="50" rx="7" class="box"/>
+  <text x="710.0" y="191.5" class="t" text-anchor="middle">softEnd</text>
+  <text x="710.0" y="209.5" class="d" text-anchor="middle">of the three</text>
+  <path d="M192 96 L192 170" class="s" marker-end="url(#s)"/>
+  <path d="M192 220 L192 246" class="s" marker-end="url(#s)"/>
+  <path d="M319 96 L319 170" class="s" marker-end="url(#s)"/>
+  <path d="M319 220 L319 246" class="s" marker-end="url(#s)"/>
+  <path d="M519 96 L519 170" class="s" marker-end="url(#s)"/>
+  <path d="M519 220 L519 246" class="s" marker-end="url(#s)"/>
+  <path d="M604 195 L640 195" class="s" marker-end="url(#s)"/>
+  <path d="M604 271 L820 271" class="s" marker-end="url(#s)"/>
+  <text x="34" y="360" class="bt" text-anchor="start">Strings and bodies</text>
+  <rect x="34" y="368" width="170" height="54" rx="7" class="box key"/>
+  <text x="119.0" y="391.5" class="t" text-anchor="middle">bowed</text>
+  <text x="119.0" y="409.5" class="d" text-anchor="middle">I, C</text>
+  <rect x="234" y="368" width="170" height="54" rx="7" class="box key"/>
+  <text x="319.0" y="391.5" class="t" text-anchor="middle">plucked</text>
+  <text x="319.0" y="409.5" class="d" text-anchor="middle">I, C</text>
+  <rect x="434" y="368" width="170" height="54" rx="7" class="box key"/>
+  <text x="519.0" y="391.5" class="t" text-anchor="middle">electric</text>
+  <text x="519.0" y="409.5" class="d" text-anchor="middle">I, C, K</text>
+  <rect x="800" y="368" width="174" height="54" rx="7" class="box"/>
+  <text x="887.0" y="391.5" class="t" text-anchor="middle">C and K of a host</text>
+  <text x="887.0" y="409.5" class="f" text-anchor="middle">host.lib</text>
+  <path d="M192 296 L192 368" class="s" marker-end="url(#s)"/>
+  <path d="M319 296 L319 368" class="s" marker-end="url(#s)"/>
+  <path d="M519 296 L519 368" class="s" marker-end="url(#s)"/>
+  <path d="M434 395 L404 395" class="s" marker-end="url(#s)"/>
+  <path d="M800 96 L800 320 L690 320 L690 388 L604 388" class="s" marker-end="url(#s)"/>
+  <path d="M800 408 L604 408" class="c" marker-end="url(#c)"/>
+  <text x="702" y="426" class="l" text-anchor="middle">and to bowed and plucked</text>
+  <text x="34" y="484" class="bt" text-anchor="start">Parts</text>
+  <rect x="34" y="492" width="370" height="54" rx="7" class="box"/>
+  <text x="219.0" y="515.5" class="t" text-anchor="middle">bodyModes</text>
+  <text x="219.0" y="533.5" class="d" text-anchor="middle">the modes of the body</text>
+  <rect x="434" y="492" width="260" height="54" rx="7" class="box"/>
+  <text x="564.0" y="515.5" class="t" text-anchor="middle">pickupFlux</text>
+  <text x="564.0" y="533.5" class="d" text-anchor="middle">the voltage of a coil</text>
+  <rect x="724" y="492" width="250" height="54" rx="7" class="box"/>
+  <text x="849.0" y="515.5" class="t" text-anchor="middle">guitarCircuit</text>
+  <text x="849.0" y="533.5" class="d" text-anchor="middle">pots, tone, cable</text>
+  <path d="M192 422 L192 492" class="s" marker-end="url(#s)"/>
+  <path d="M319 422 L319 492" class="s" marker-end="url(#s)"/>
+  <path d="M484 422 L484 492" class="s" marker-end="url(#s)"/>
+  <path d="M564 422 L564 442 L849 442 L849 492" class="s" marker-end="url(#s)"/>
+  <text x="34" y="608" class="bt" text-anchor="start">Data</text>
+  <rect x="180" y="594" width="794" height="54" rx="7" class="box"/>
+  <text x="577.0" y="617.5" class="t" text-anchor="middle">The numbers I of each instrument, for one sample rate</text>
+  <text x="577.0" y="635.5" class="f" text-anchor="middle">violin.lib, violin_pizz.lib … two_coil_bass.lib</text>
+  <path d="M34 682 L70 682" class="s" marker-end="url(#s)"/>
+  <text x="78" y="686" class="d" text-anchor="start">calls</text>
+  <path d="M150 682 L186 682" class="c" marker-end="url(#c)"/>
+  <text x="194" y="686" class="d" text-anchor="start">controls, given as a parameter</text>
+</svg>

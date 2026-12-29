@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f1512">
+<meta name="description" content="Ten physically modelled string instruments, bowed and plucked, played in the browser: the Faust port of VibeStrings.">
+<title>Faust VibeStrings</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%238e3b1f'/%3E%3Cpath d='M4 12H36M4 20H36M4 28H36' stroke='%23f3e2c4' stroke-width='1.6'/%3E%3Cpath d='M26 4 31 36' stroke='%231f1512' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Faust VibeStrings <small>version 0.5.0</small></h1>
+  <select id="instrument" aria-label="Instrument"></select>
+  <button id="audio" class="lit">Start audio</button>
+  <button id="demo">Demo</button>
+  <button id="stop" title="Silence (Escape)">Stop</button>
+  <button id="midi" title="Plays from a MIDI keyboard">MIDI</button>
+  <span id="status" role="status">Audio is off</span>
+</header>
+<main>
+  <nav id="articulations" aria-label="Articulation"></nav>
+  <canvas id="strings" aria-label="The strings: the finger, the motion and the bow of each"></canvas>
+  <div id="keys" aria-label="Keyboard"></div>
+  <section id="settings" aria-label="Settings"></section>
+</main>
+<footer>
+  <p>Computer keyboard: white keys <kbd>A S D F G H J K L</kbd>, black keys <kbd>W E T Y U O P</kbd> (by position), octave <kbd>1</kbd> <kbd>2</kbd>. The strings can be played with the mouse too. <span id="switches"></span></p>
+  <p>Every string is computed: no sample is played. The strings, the bodies, the pickups and the halls are <a href="https://faust.grame.fr">Faust</a> programs, played by the hands of <a href="https://github.com/pemaceelectro-cmd/vibestrings">VibeStrings</a> by Pemace Electro (GPL-3.0), all compiled to WebAssembly.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
