@@ -13,6 +13,10 @@
   206 to 588. The bowed instruments take 20 to 40 % more time. The other instruments do not change.
 - `parity-bow` accepts, in a passage where the original is less steady than the bound of -80 dB, what the original does
   to itself, and 6 dB more (docs/port.md).
+- **Audio Unit**: it announces its version to the host. It said 1.0.0 whatever the version. If an older copy stays in another plug-in
+  folder, delete it: it announces a higher number.
+- The Windows build no longer fails when the VST3 and the CLAP are linked at the same time.
+- The page has a link to the source, the library and the plugin.
 
 ## 0.5.0
 
