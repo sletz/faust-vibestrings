@@ -15,6 +15,8 @@ FAUST_INC_DIR ?= $(shell $(FAUST) --includedir)
 FAUST_ARCH_DIR ?= $(shell $(FAUST) --archdir)
 # A checkout of VibeStrings at the commit of reference/UPSTREAM_COMMIT, for the instruments and parity
 VIBESTRINGS ?= build/vibestrings
+# A checkout of Faust VibeReverb, where dsp/roomreverb.lib and dsp/roomtables.lib come from, for update-libs
+ROOM ?= ../faust-vibereverb
 
 BOWED = violin viola cello contrabass
 PLUCKED = classical_guitar folk_guitar electric_single_coils electric_humbuckers split_coil_bass two_coil_bass slap_bass fretless_bass
@@ -32,14 +34,16 @@ INCLUDES = -iquote plugin -iquote $(HANDS) -isystem generated
 # a*b + c in one step: 10 % less time
 OPT = -std=c++20 -O3 -ffp-contract=fast
 
-.PHONY: help check check-lib lib-doc diagrams check-robust cpp instruments web web-serve iplug2 plugin
+.PHONY: help check check-lib check-libs update-libs lib-doc diagrams check-robust cpp instruments web web-serve iplug2 plugin
 .DELETE_ON_ERROR:
 
 help:
 	@printf '%s\n' \
 	  'Faust VibeStrings: the Faust port of VibeStrings, physically modelled string instruments' '' \
-	  '  make check         The version, every program of dsp/ compiled, the library (check-lib)' \
+	  '  make check         The version, every program of dsp/ compiled, the libraries (check-libs, check-lib)' \
 	  '  make check-lib     dsp/vibestrings.lib: every public function documented, its Usage, Example and Test compiled and run' \
+	  '  make check-libs    dsp/roomreverb.lib and dsp/roomtables.lib are those of Faust VibeReverb that libs.lock names' \
+	  '  make update-libs   Take them again from ROOM=DIR, a checkout of Faust VibeReverb (default: ../faust-vibereverb)' \
 	  '  make lib-doc       Rewrite docs/vibestrings.md and tests/vibestrings_tests.dsp from the documentation of the library' \
 	  '  make diagrams      Redraw the two diagrams of docs/images' \
 	  '  make check-robust  faustcheck: extremes, jumps, reinit, precision, pitch, clicks, long (faustcheck.json), some 5 min' \
@@ -56,11 +60,19 @@ help:
 
 check:
 	$(PYTHON) scripts/version.py
+	$(MAKE) check-libs
 	ls dsp/*.dsp | xargs -P 6 -I{} $(FAUSTRS) --timeout 0 -I dsp {} -o /dev/null
 	$(MAKE) check-lib
 
 check-lib:
 	FAUSTRS="$(FAUSTRS)" FAUSTPROBE="$(FAUSTPROBE)" FAUST="$(FAUST)" $(PYTHON) scripts/check_lib.py
+
+# The libraries of Faust VibeReverb, copied in dsp/: libs.lock says from which commit
+check-libs:
+	$(PYTHON) scripts/shared_libs.py
+
+update-libs:
+	$(PYTHON) scripts/shared_libs.py $(ROOM)
 
 lib-doc:
 	FAUSTRS="$(FAUSTRS)" FAUSTPROBE="$(FAUSTPROBE)" FAUST="$(FAUST)" $(PYTHON) scripts/check_lib.py --write

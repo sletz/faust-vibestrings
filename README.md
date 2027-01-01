@@ -31,7 +31,7 @@ finger and a bow stroke are those of the original, in C++.
 | `dsp/violin.dsp` … `dsp/fretless_bass.dsp` | sixteen instruments to play in any Faust host: the twelve, and the pizzicato of the four bowed ones |
 | `dsp/violin.lib` … `dsp/fretless_bass.lib` | their numbers, written by [`scripts/gen_instruments.py`](scripts/gen_instruments.py) from the files of VibeStrings |
 | `dsp/*_host.dsp`, `dsp/host.lib` | the programs that the plugin and the page host |
-| [`dsp/room.dsp`](dsp/room.dsp), `dsp/roomreverb.lib` | four halls and seven microphone arrays, on the library of [Faust VibeReverb](https://github.com/sletz/faust-vibereverb) |
+| [`dsp/room.dsp`](dsp/room.dsp), `dsp/roomreverb.lib` | four halls and seven microphone arrays, on the library of [Faust VibeReverb](https://github.com/sletz/faust-vibereverb), copied at the commit of [`libs.lock`](libs.lock) |
 | [`instruments/`](instruments) | the files of the twelve instruments, as VibeStrings has them |
 | [`plugin/`](plugin) | the host and the iPlug2 plugin: standalone, VST3, CLAP, Audio Unit |
 | [`web/`](web) | the page and its AudioWorklet |

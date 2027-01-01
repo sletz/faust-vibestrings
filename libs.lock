@@ -1,0 +1,4 @@
+# The libraries of Faust VibeReverb copied here. make check-libs compares them with this file, make update-libs takes them again.
+# sha256  file  repository  commit
+3336bf664e95dfdc3b553eed93617696e73434d90a1353d0d16f592b6e285eb1  dsp/roomreverb.lib  https://github.com/sletz/faust-vibereverb  74877518d41868e21ef965a6694db3f456badcb8
+b228757838de6be752a0ee36426848ecc7deae184038848d134fb51453116c7b  dsp/roomtables.lib  https://github.com/sletz/faust-vibereverb  74877518d41868e21ef965a6694db3f456badcb8

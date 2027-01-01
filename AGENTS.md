@@ -5,6 +5,8 @@ The Faust port of [VibeStrings](https://github.com/pemaceelectro-cmd/vibestrings
 
 - `dsp/vibestrings.lib` is the DSP, a documented library; `dsp/<instrument>.lib` holds the numbers of an instrument,
   `dsp/<instrument>.dsp` plays it alone, `dsp/<instrument>_host.dsp` is what the plugin and the page run.
+- `dsp/roomreverb.lib` and `dsp/roomtables.lib` are copies of those of faust-vibereverb, at the commit of `libs.lock`. Never change
+  them here: a correction goes to faust-vibereverb, then `make update-libs` takes them again. `make check-libs` compares them.
 - `plugin/StringsHost.h` is the host of both the plugin and the page (`web/page.cpp`): there is one, in C++.
 - `make help` lists the commands. `instruments/` and `dsp/<instrument>.*` are generated from the original
   (`make instruments`), `docs/vibestrings.md` and `tests/vibestrings_tests.dsp` from the library (`make lib-doc`),
