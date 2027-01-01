@@ -500,8 +500,12 @@ electricPlayer_test = vs.electricPlayer(electricGuitar, knobs, 52, 100, 1, 0);
 
 A bowed instrument played from signals. faust-rs only.
 
-A stroke begins when the gate opens, in the other direction each time. While the gate is open, a new key is played legato in the same stroke, and the bow turns
+A stroke begins when the gate opens, in the other direction each time. While the gate is open, a new key is slurred in the same stroke, and the bow turns
 when it comes to its end.
+
+In a slur, the finger glides to a stop one or two semitones away in 22 ms, and falls on one farther away in 10 ms. The bow gives up a third of its speed and of
+its force meanwhile, and is back after 50 ms; to another string, it rolls over in 20 ms. The vibrato goes on, a little less for a moment. VibeStrings
+draws these times and these shares for each slur; here they are its usual ones.
 
 #### Usage
 

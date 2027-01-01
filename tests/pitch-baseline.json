@@ -1,14 +1,14 @@
 {
  "comment": "Accepted deviations of `python -m faustcheck pitch`, each with its reason.",
  "accepted": {
+  "cello": {
+   "start:57~60": "A finger that falls three semitones up the open string, under the bow: the hair takes 65 to 75 ms to stick and slip at the new length, in VibeStrings as well with its own hands (115 to 190 ms with vibrato); 5 ms above the limit"
+  },
   "cello_pizz": {
    "start:57~60": "VibeStrings does the same within 0.1 cent (tests/compare_notes.py): the first periods of a plucked string, with its attack, have no clear pitch; 5 ms above the limit"
   },
   "classical_guitar": {
    "start:76": "VibeStrings does the same within 0.1 cent (tests/compare_notes.py): the first periods of a plucked string, with its attack, have no clear pitch; 5 ms above the limit"
-  },
-  "contrabass_pizz": {
-   "held:55": "An octave above the highest open string, plucked: 1.2 s after the pluck the note has died away, and the strings that ring beside it are as loud. The same in VibeStrings"
   },
   "slap_bass": {
    "start:28": "A slapped string is stretched by its amplitude and by the frets it hits: it starts 30 to 180 cents sharp and comes down while it fades. VibeStrings does the same within 0.1 cent, from 10 ms to 0.7 s after the attack",
@@ -18,7 +18,7 @@
    "start:55": "A slapped string is stretched by its amplitude and by the frets it hits: it starts 30 to 180 cents sharp and comes down while it fades. VibeStrings does the same within 0.1 cent, from 10 ms to 0.7 s after the attack"
   },
   "viola": {
-   "start:69~72": "A finger that lands under the bow: the string takes some 80 to 120 ms to stick and slip at its new length, in VibeStrings as well (80 ms with its own hands)"
+   "start:69~72": "A finger that falls three semitones up the open string, under the bow: the hair takes its time to stick and slip at the new length, in VibeStrings as well (5 to 20 ms with its own hands without vibrato, 10 to 220 ms with it, from one slur to the next)"
   }
  }
 }

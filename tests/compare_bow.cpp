@@ -52,8 +52,8 @@ double loud(const std::vector<double>& v, std::size_t a, std::size_t b) {
   return 10 * std::log10(sum / double(b - a) + 1e-300);
 }
 
-// Passages that differ in their first 10 ms by more than -80 dB, and by 6 dB more than the original from itself: just after a finger lands
-// a sixth semitone higher on the violin, one part in 10^15 of bow force is enough to move the original by -72 dB.
+// Passages that differ in their first 10 ms by more than -80 dB, and by 6 dB more than the original from itself: with the hair of
+// VibeStrings 0.2.0, just after a finger lands six semitones higher on the violin, one part in 10^15 of bow force moved the original by -72 dB.
 int gFar = 0;
 
 /// Milliseconds before two sounds differ by more than -80 dB of the highest peak, and their levels over the second half.
@@ -139,6 +139,13 @@ int main(int argc, char** argv) {
   strokes({{0, 0, 0}, {0.3, f, 0}}, 0.03), from = x.size();
   all([&](auto& it) { it.stop(1, 4.0, 0.03), it.sway[1] = 12.0; });
   strokes({{0, 0, 0}, {0.3, f, 0}}, 0.2), report("a slide", fs);
+  start();
+  all([&](auto& it) { it.jump(1, 2.0); });
+  strokes({{0, 0, 0}, {0.3, f, 0}}, 0.03), from = x.size();
+  all([&](auto& it) { it.slide(1, 4.0, 0.022), it.damp(1, 0.2 * it.impedance(1)); });
+  strokes({{0, 0, 0}, {0.3, f, 0}}, 0.012, 17);
+  all([&](auto& it) { it.damp(1, 0.0); });
+  strokes({{0, 0, 0}, {0.3, f, 0}}, 0.2, 17), report("a slur", fs);
   start(), strokes({{0.3, f, 0}}, 0.03), from = x.size();
   all([&](auto& it) { it.damp(0, 4.0); });
   strokes({}, 0.2), report("damped", fs);

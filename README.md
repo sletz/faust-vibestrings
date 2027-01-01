@@ -5,7 +5,7 @@ No sample is played: every string is computed, with the finger, the pick or the 
 pickups that make it heard, and the hall around it.
 
 This is the Faust port of [VibeStrings](https://github.com/pemaceelectro-cmd/vibestrings) by Pemace Electro (C++ and
-Python, GPL-3.0), version 0.2.0, at the commit of [`reference/UPSTREAM_COMMIT`](reference/UPSTREAM_COMMIT). The strings,
+Python, GPL-3.0), version 0.4.0, at the commit of [`reference/UPSTREAM_COMMIT`](reference/UPSTREAM_COMMIT). The strings,
 the bodies, the pickups, the circuits and the halls are Faust; in the plugin and on the page, the hands that choose a string, a
 finger and a bow stroke are those of the original, in C++.
 
@@ -111,12 +111,12 @@ the mouse, a touch screen, the computer keyboard, or a MIDI keyboard once *MIDI*
 | | The difference with the original |
 | --- | --- |
 | Plucked strings, note by note | -77 dB at worst, -210 dB on an open string |
-| Bowed strings, the first 10 ms | -109 dB at worst, but for one passage of the violin (-73 dB) where the original is as far from itself, and for a bow that glides ([why](docs/port.md#what-differs)) |
+| Bowed strings, the first 10 ms | -89 dB at worst, where the original is as far from itself, but for a bow that glides ([why](docs/port.md#what-differs)) |
 | Whole phrases, plucked | within 0.03 dB of level and 0.2 cent, but for two harmonics (2.3 and 4.5 cents) |
-| Whole phrases, bowed | half of the notes within 0.01 dB and 0.1 cent; single notes up to 3.2 dB, and 147 cents on one harmonic of the double bass |
+| Whole phrases, bowed | half of the notes within 0.01 dB and 0.1 cent; single notes up to 2.8 dB and 15 cents, and 193 cents on one harmonic of the double bass |
 | Circuit of the electric instruments | 0.14 dB up to 6 kHz, 1.5 dB at 15 kHz |
-| Programs in Faust alone against the C++ hands | -151 dB for the slapped bass, -227 dB for the other plucked strings, -57 dB bowed |
-| Page against plugin | -76 dB at worst, except the violin and the cello, whose level stays within 0.02 dB; the two basses of the page have [strings of their own](docs/port.md#the-two-basses-of-the-page) |
+| Programs in Faust alone against the C++ hands | -151 dB for the slapped bass, -227 dB for the other plucked strings, -55 dB bowed |
+| Page against plugin | -76 dB at worst, except the cello, whose level stays within 0.01 dB; the two basses of the page have [strings of their own](docs/port.md#the-two-basses-of-the-page) |
 
 Hair that sticks and slips is chaotic: two computations that differ in their last bit drift apart, and the original
 differs from itself as much when it is played a little harder. [docs/port.md](docs/port.md) says how this was measured.
@@ -147,6 +147,8 @@ these two basses at 48 kHz instead of 96: at 96 kHz it would need 2.1 cores for 
 
 - Of the instruments of VibeStrings: the grand piano, the harpsichord, the guitar with a sustainer, and the ensembles
   (sections of several players).
+- Its numbered players, each with a body, a bow and a tuning a little different from those of the file. The port plays the
+  player that VibeStrings calls "As in the file".
 - Its own code for the hall, replaced by that of Faust VibeReverb.
 - Its editor, its document format and its Python tools: `scripts/gen_instruments.py` reads its instrument files.
 

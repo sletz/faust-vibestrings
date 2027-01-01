@@ -164,6 +164,7 @@ void FaustStrings::clear() {
   pressed = false;
   for (int s = 0; s < bank_.strings; ++s) {
     used_[s] = 0;
+    slides_[s] = 0.0;
     target_[s] = pitch_[s] = bank_.offset(s, 0.0);
     placed[s] = false;
   }
@@ -182,6 +183,14 @@ void FaustStrings::stop(int s, double semitones, double seconds) {
   stopAt[s] = semitones;
   target_[s] = 100.0 * semitones + bank_.offset(s, semitones);
   pace_[s] = std::abs(target_[s] - pitch_[s]) / std::max(1.0, seconds * fs());
+  slides_[s] = 0.0;
+}
+
+void FaustStrings::slide(int s, double semitones, double seconds) {
+  stop(s, semitones);
+  slideFrom_[s] = pitch_[s];
+  slid_[s] = 0.0;
+  slides_[s] = std::max(1.0, seconds * fs());
 }
 
 void FaustStrings::jump(int s, double semitones) {
@@ -242,7 +251,11 @@ void FaustStrings::bends(int s, int n) {
     return;
   }
   const int pieces = 1 + n / 64;
-  const auto way = [&](double x) { return a + (b < a ? -1.0 : 1.0) * std::min(pace_[s] * x, std::abs(b - a)); };
+  const auto way = [&](double x) {
+    if (slides_[s] <= 0.0) return a + (b < a ? -1.0 : 1.0) * std::min(pace_[s] * x, std::abs(b - a));
+    const double share = std::min(1.0, (slid_[s] + x) / slides_[s]);
+    return slideFrom_[s] + (b - slideFrom_[s]) * share * share * (3.0 - 2.0 * share);
+  };
   const auto at = [&](double x) { return bank_.delay(s, set, way(x) + from + (to - from) * x / n); };
   double x0 = 0.0, y0 = at(0.0);
   int i = 0;
@@ -252,7 +265,11 @@ void FaustStrings::bends(int s, int n) {
     x0 = x1;
     y0 = y1;
   }
-  pitch_[s] = pace_[s] * n >= std::abs(b - a) ? b : way(n);
+  if (slides_[s] > 0.0) {
+    pitch_[s] = way(n);
+    slid_[s] += n;
+    if (slid_[s] >= slides_[s]) slides_[s] = 0.0, pitch_[s] = b;
+  } else pitch_[s] = pace_[s] * n >= std::abs(b - a) ? b : way(n);
   swayed_[s] = to;
 }
 

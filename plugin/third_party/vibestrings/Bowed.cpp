@@ -27,6 +27,16 @@ constexpr double kPitchDrift = 3.0, kPitchNote = 4.0, kLevelDrift = 0.08;       
 // Round robin, standard deviations of a full one, shares: force, speed, place and first moment of a stroke. Assumed.
 constexpr double kForceSpread = 0.08, kSpeedSpread = 0.05, kPlaceSpread = 0.08, kRiseSpread = 0.20;
 
+// Slurs, as in python/vibestrings/performance/slur.py, which says where the values come from. Each has its own.
+constexpr double kGlide = 0.022, kFall = 0.010;        // s, a finger that goes to a near stop; one that falls or leaves farther away
+constexpr int kNear = 2;                               // semitones: the farthest near stop
+constexpr double kGlideSpread = 0.4;                   // standard deviation of the logarithm of these times
+constexpr double kEaseSpeed = 0.30, kEaseForce = 0.35;           // shares that the bow gives up while the finger moves
+constexpr double kEaseSpread = 0.5;                    // the same deviation, for them
+constexpr double kEased = 0.015, kBackAgain = 0.05;    // s, when it is lightest, and as before
+constexpr double kFlesh = 0.2, kLeaving = 0.012;       // of the impedance of the string, and s: a finger between two notes takes from the high partials
+constexpr double kOverlap = 0.02;                      // s that the bow stays on the string that it leaves
+
 // The grip of a loud attack, as in python/vibestrings/performance/bowed.py: it starts above the first velocity and is whole at the second.
 constexpr double kGripFrom = 96.0, kGripFull = 127.0;
 constexpr double kGripHaste = 0.5;                     // the bow then reaches its speed in this share of the usual time
@@ -81,7 +91,7 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
 Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<FaustStrings> strings, std::unique_ptr<Plucked> pizzicato,
              Schedule& schedule, const Deviations& own)
     : Voice(schedule), style_(style), held_strings_(std::move(strings)), strings_(*held_strings_), pizzicato_(std::move(pizzicato)),
-      hand_(limited(style.neck, bank)), own_(own), chance_(own.seed) {
+      hand_(limited(style.neck, bank)), own_(own), chance_(own.seed), slurs_(own.seed + 0x51Full) {
   for (int s = 0; s < kStrings; ++s)
     sways_.emplace_back(style.habit, style.vibratoRate, style.vibratoCents, style.vibratoLife, false, own.seed + static_cast<std::uint64_t>(s));
   clear();
@@ -187,13 +197,15 @@ void Bowed::set(int s, std::initializer_list<Point> points) {
 }
 
 /// The bow leaves the string, which rings on.
-void Bowed::leave(int s) {
+void Bowed::leave(int s, bool slurred) {
   const double t = now(), speed = tracks_[s].at(t).speed;
   under_[s] = false;
   left_[s] = t;
   alone(s);
-  set(s, {{t + 0.03, style_.lift * speed, 0.0}});
-  if (style_.damping > 0.0) later(0.03, Damp, s);
+  const double stays = slurred ? kOverlap * std::exp(kGlideSpread * slurs_.mild()) : 0.0;      // the bow rolls over to the next string
+  if (slurred) set(s, {{t + stays, speed, 0.8 * tracks_[s].at(t).force}, {t + stays + 0.03, style_.lift * speed, 0.0}});
+  else set(s, {{t + 0.03, style_.lift * speed, 0.0}});
+  if (style_.damping > 0.0) later(stays + 0.03, Damp, s);
 }
 
 /// The bow takes a string, or turns on it.
@@ -233,7 +245,9 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
 
 void Bowed::remind(const Reminder& what) {
   const int s = what.a;
-  if (what.what == Damp) {
+  if (what.what == Cleared) {
+    if (fingered_[s] == what.b) strings_.damp(s, 0.0);
+  } else if (what.what == Damp) {
     if (!under_[s]) strings_.damp(s, style_.damping);
   } else if (what.what == Beside) {
     if (fingered_[s] == what.b) beside(s);
@@ -285,19 +299,32 @@ void Bowed::deviate() {
 }
 
 /// The left hand goes to a stop, before the sound on a silent string.
-void Bowed::finger(int s, int stop) {
+/// from: the string of the note before in a slur, whose hand goes on; -1: none.
+void Bowed::finger(int s, int stop, int from) {
+  strings_.damp(s, 0.0);
   if (touched_[s] && !(under_[s] && kind_[s] == Articulation::Harmonic)) {
     strings_.touch(s, 0.0, 0.0);
     touched_[s] = false;
   }
   if (strings_.quiet(s)) strings_.jump(s, stop);
+  else if (from == s) strings_.slide(s, stop, (std::abs(stop - strings_.stopAt[s]) <= kNear ? kGlide : kFall) * std::exp(kGlideSpread * slurs_.mild()));
   else strings_.stop(s, stop);
-  sways_[static_cast<std::size_t>(s)].start();
+  Sway& hand = sways_[static_cast<std::size_t>(s)];
+  if (from >= 0) hand.follow(sways_[static_cast<std::size_t>(from)]);
+  else hand.start();
   cents_[s] = stop == 0 || wander() <= 0.0 ? 0.0 : own_.sharp + wander() * (kPitchDrift * drift_[0] + kPitchNote * std::min(2.2, std::max(-2.2, chance_.normal())));
   alone(s);
   beside_[s] = -1;
   ++fingered_[s];
   if (stop == 0) later(kBeside, Beside, s, fingered_[s]);
+}
+
+/// The next note of a slur on the same string: the bow gives a little while the finger moves.
+void Bowed::slur(int s, int stop, Articulation kind) {
+  const double t = now(), v = direction_ * pace(kind), w = weight(s, stop, kind), much = std::exp(kEaseSpread * slurs_.mild());
+  set(s, {{t + kEased, (1.0 - std::min(0.6, kEaseSpeed * much)) * v, (1.0 - std::min(0.6, kEaseForce * much)) * w}, {t + kBackAgain, v, 1.05 * w}});
+  strings_.damp(s, kFlesh * much * strings_.impedance(s));               // the finger that leaves, or comes, is soft
+  later(kLeaving, Cleared, s, fingered_[s]);
 }
 
 /// No finger vibrates any more for string s.
@@ -401,7 +428,7 @@ void Bowed::noteOn(int note, int velocity) {
   latest_ = t;
   deviate();
   for (int k = 0; k < kStrings; ++k)
-    if (under_[k] && k != s) leave(k);
+    if (under_[k] && k != s) leave(k, slurred);
   const bool turns = slurred && legato && t - since_ > kPhrase * style_.longest;      // better with a note than inside the next one
   if (turns) {
     direction_ = -direction_;
@@ -414,14 +441,14 @@ void Bowed::noteOn(int note, int velocity) {
     goal_ = std::max(0.25, velocity / 90.0);
     if (!under_[s]) level_ = goal_ * loud_;            // no other string is under the bow by now
   }
-  finger(s, stop);
+  finger(s, stop, slurred ? before : -1);
   if (kind == Articulation::Harmonic) {
     const double place = node(strings_.length(s, stop), harmonics_[s], style_.place[static_cast<std::size_t>(s)] * spot(s, kind) + 0.01);
     touched_[s] = place > 0.0 && strings_.touch(s, place, 0.5);
   }
   held_.set(note, s, velocity);
   if (turns && under_[s] && kind_[s] == kind) reverse(s);
-  else if (slurred && under_[s] && kind_[s] == kind) set(s, {{t + 0.03, direction_ * pace(kind), 1.05 * weight(s, stop, kind)}});
+  else if (slurred && under_[s] && kind_[s] == kind) slur(s, stop, kind);
   else attack(s, stop, velocity, kind, slurred);
   for (const auto& key : kept_.keys) held_.remove(key.note);                          // their keys are up: no slur goes back to them
   if (lifted >= 0 && lifted != note) held_.remove(lifted);
@@ -514,12 +541,12 @@ void Bowed::letGo(int note) {
       left->string = to;
       harmonics_[to] = 0;
       if (to != s) {
-        leave(s);
-        finger(to, stop);
+        leave(s, true);
+        finger(to, stop, s);
         attack(to, stop, left->velocity, kind, true);
       } else {
-        finger(s, stop);
-        set(s, {{now() + 0.03, direction_ * pace(kind), 1.05 * weight(s, stop, kind)}});
+        finger(s, stop, s);
+        slur(s, stop, kind);
       }
       return;
     }
@@ -573,6 +600,7 @@ void Bowed::panic() {
   for (int s = 0; s < kStrings; ++s) {
     if (under_[s]) leave(s);
     strings_.damp(s, 5.0);
+    ++fingered_[s];                                    // no slur ends any more
   }
   pizzicato_->panic();
 }

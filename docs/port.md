@@ -1,6 +1,6 @@
 # The port
 
-What of VibeStrings became Faust, how the two were compared, and what differs. The original is VibeStrings 0.2.0, at the commit of
+What of VibeStrings became Faust, how the two were compared, and what differs. The original is VibeStrings 0.4.0, at the commit of
 [`reference/UPSTREAM_COMMIT`](../reference/UPSTREAM_COMMIT).
 
 ## What became Faust
@@ -19,7 +19,9 @@ What of VibeStrings became Faust, how the two were compared, and what differs. T
 
 The hands decide a few times a second: they stay in C++. A smaller hand is also written in Faust (`keyPlucks`,
 `bowedPlayer`, `pluckedPlayer`, `electricPlayer`) for the sixteen programs that play alone. It plays one note at a time,
-on the string that the original would choose, while the others ring; arco sustain or pizzicato, with a regular vibrato.
+on the highest string that has it, while the others ring; arco or pizzicato, with a regular vibrato. A new key in the same
+stroke is a slur, as with arco legato; the original draws the times and the shares of each slur, this hand has the usual
+ones.
 
 ## How it was compared
 
@@ -31,8 +33,8 @@ figure passes its bound.
 | `parity-strings` | the calls of the plucked strings one by one (pluck, bend, new stop, hammered stop, damping, harmonic): the two sounds are subtracted |
 | `parity-bow` | the same for the bow, in the first 10 ms |
 | `parity-circuit` | the response of the circuit from 50 Hz to 15 kHz, for several positions of the knobs |
-| `parity-notes` | a phrase of every instrument, by the same hands: level, octave bands and pitch of each note |
-| `parity-players` | the programs in Faust alone against the hands in C++ |
+| `parity-notes` | a phrase of every instrument, by the same hands, with slurs for the bowed ones: level, octave bands and pitch of each note |
+| `parity-players` | the programs in Faust alone against the hands in C++; their slurs, against hands that do not draw theirs |
 | `parity-room` | the halls: reverberation time and level |
 | `parity-page` | the page (WebAssembly) against the plugin: the phrase of each instrument, in its hall |
 
@@ -42,9 +44,9 @@ original against itself, played with a velocity of 101 instead of 100:
 
 | Largest change on one note of the phrases | Port against original | Original against itself |
 | --- | ---: | ---: |
-| Bowed: level | 3.2 dB | 5.7 dB |
-| Bowed: one octave band | 13 dB | 13 dB |
-| Bowed: pitch | 147 cents | 63 cents |
+| Bowed: level | 2.8 dB | 4.9 dB |
+| Bowed: one octave band | 10 dB | 11 dB |
+| Bowed: pitch | 193 cents | 60 cents |
 | Plucked: level | 0.03 dB | 0.4 dB |
 | Plucked: one octave band | 0.12 dB | 0.3 dB |
 | Plucked: pitch | 4.5 cents | 270 cents |
@@ -52,14 +54,15 @@ original against itself, played with a velocity of 101 instead of 100:
 | Slapped and fretless basses: one octave band | 0.04 dB | 20 dB |
 | Slapped and fretless basses: pitch | 2.3 cents | 187 cents |
 
-Half of the notes of every instrument are within 0.01 dB, 0.04 dB and 0.1 cent of the original. The 147 cents are those of
-one note, a harmonic of the double bass under the bow, whose pitch is unsteady: it moves by 28 cents when the original is
-played a little harder. The next note in this column is 23 cents, a harmonic too.
+Half of the notes of every instrument are within 0.01 dB, 0.04 dB and 0.1 cent of the original. The 193 cents are those of
+one note, a harmonic of the double bass under the bow, whose pitch is unsteady: it moves by 60 cents when the original is
+played a little harder. The next notes in this column are at 15 cents, a slur of the double bass, and 14, a harmonic.
 
-`parity-bow` also gives the bow of the original one part in 10^14 more force, and prints how far this moves it. In one
-passage, just after a finger lands six semitones higher on the violin, it moves by -76 dB in 10 ms (-72 dB for one part in
-10^15, -73 dB for 10^13), and the port differs by -73 dB. There the bound is not -80 dB, but what the original does to
-itself, and 6 dB more. Everywhere else the first 10 ms agree to -109 dB, but for the bow that glides (below).
+`parity-bow` also gives the bow of the original one part in 10^14 more force, and prints how far this moves it. In the
+least steady passage, just after a finger lands two semitones higher on the violin, it moves by -91 dB in 10 ms, and the
+port differs by -89 dB. Everywhere else the first 10 ms agree to -102 dB, slurs to -126 dB, but for the bow that glides
+(below). The bound is -80 dB, or 6 dB more than what the original does to itself when this is larger: with the hair of
+VibeStrings 0.2.0, one passage of the violin moved by -76 dB, and the port by -73 dB.
 
 ## The reference is corrected
 
@@ -115,13 +118,15 @@ more: those of the fretless bass, 27 dB under its other notes in the original, a
 ## What differs
 
 - **A bow that goes to another place glides there.** The contact point of a sounding string moves from one place to the
-  other; in the original it jumps. When the stop rises by 14 semitones under the bow, the first 10 ms differ (-5 dB at
+  other; in the original it jumps. When the stop rises by 14 semitones under the bow, the first 10 ms differ (-8 dB at
   worst); for smaller intervals they do not.
 - **The circuit** is made of wave digital elements, by the trapezoidal rule at the rate of the strings (96 kHz); the
   original has its exact response. The two are within 0.14 dB up to 6 kHz; the port is 0.45 dB lower at most at 10 kHz,
   1.5 dB at 15 kHz. In exchange, the knobs move without computing anything again.
 - **The pickups** hear the string one sample late, and their weights are right at once after a change of position.
 - **Two events on one string closer than the length of its line**: the string follows the last one only.
+- **The bow of the player in Faust** turns at every new stroke. The hands keep its direction when they come back to the same
+  string less than 0.2 s after they left it.
 - **The halls** are those of Faust VibeReverb, with the dimensions, the materials and the microphones of the original. The
   reverberation times are within 7 %; the levels are equal at 500 Hz and within 2 dB in the other bands.
 - **The rate** is that of the numbers of each instrument: 96 kHz, or 48 kHz for the acoustic guitars and the two basses of the page. The hosts

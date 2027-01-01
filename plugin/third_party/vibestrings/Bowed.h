@@ -60,7 +60,7 @@ public:
 
 private:
   static constexpr int kStrings = 4;
-  enum { Damp, Bounced, Shake, Beside, Lift };
+  enum { Damp, Bounced, Shake, Beside, Lift, Cleared };
   struct Point { double time, speed, force; };         // shares of the speed, and newtons
   struct Track {
     Point points[8];
@@ -73,11 +73,12 @@ private:
   double pace(Articulation kind) const;
   double rise(int s, double haste) const;
   void set(int s, std::initializer_list<Point> points);
-  void leave(int s);
+  void leave(int s, bool slurred = false);
   void attack(int s, int stop, int velocity, Articulation kind, bool slurred);
   void turn();
   void reverse(int s);
-  void finger(int s, int stop);
+  void finger(int s, int stop, int from = -1);
+  void slur(int s, int stop, Articulation kind);
   void beside(int s);
   void alone(int s);
   int harmonic(int note, int& stop);
@@ -108,7 +109,7 @@ private:
   bool moved_ = false, pedal_ = false;
   std::vector<Sway> sways_;
   Deviations own_;
-  Random chance_;
+  Random chance_, slurs_;
   struct { double force = 1.0, speed = 1.0, place = 1.0, rise = 1.0; } stroke_;           // round robin: this stroke, over the usual one
   double loud_ = 1.0, drift_[2] = {}, drifted_ = -1e9, cents_[kStrings] = {};           // of this note; pitch and level; when; of the finger
   int beside_[kStrings] = {-1, -1, -1, -1};             // the open string under the bow for which a finger vibrates on this one; -1: none

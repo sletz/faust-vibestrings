@@ -104,7 +104,7 @@ declare name "String instruments library";
 declare author "Grame, after VibeStrings by Pemace Electro";
 declare copyright "Copyright (C) 2026 Pemace Electro (VibeStrings), Grame (Faust port)";
 declare license "GPL-3.0-only";
-declare version "0.6.0";
+declare version "0.7.0";
 
 ma = library("maths.lib");
 ba = library("basics.lib");
@@ -1189,7 +1189,7 @@ _ever(x) = x : max ~ _;
 _settle(tau, now, x) = (\(y).(select2(now, y + _approach(tau)*(x - y), x))) ~ _;
 _smoothed(tau) = _settle(tau, ba.time == 0);
 // one finger on a neck: which string and which stop a key asks for, and what the string gets from them. landing: s, for a finger to come
-// down on a string that sounds
+// down on a string that sounds; 0: at once, without slurs
 _finger(I, key, gate, landing) = environment {
     open(s) = ba.take(s + 1, I.tuning);
     // the highest string that has this key: the stop nearest to the nut
@@ -1197,16 +1197,24 @@ _finger(I, key, gate, landing) = environment {
     on(s) = (gate > 0) & chosen(s);
     comes(s) = on(s) > on(s)';
     leaves(s) = on(s) < on(s)';
+    slurs(s) = on(s) & on(s)' & (stop(s) != stop(s)');         // another stop of the same string, in the same bow
     reach(s) = ba.take(s + 1, I.reach);
     stop(s) = key - open(s) : _clip(0, reach(s)) : int : ba.sAndH(on(s));
     // of the coefficients
     set(s) = (stop(s) > 0)*min(1 + int((stop(s) - 1)/I.step), 1 + int((reach(s) - 1)/I.step));
     // cents above the open string, with the correction of this stop
-    pitch(s) = select2((landing > 0) & (_seconds(leaves(s)) < 1), target, glide ~ _)
+    pitch(s) = way(landing > 0)
     with {
         target = 100*stop(s) + (I.cents, int(s*I.stops + min(stop(s), I.stops - 1)) : rdtable);
+        way(0) = target;
+        way(1) = glide ~ _;
         new = target != target';
-        glide(y) = _ramp(_seconds(new), 0, ba.sAndH(new, y), landing, target);
+        rings = (gate' > 0) | (_seconds((gate <= 0) & (gate' > 0)) < 1) : ba.sAndH(new);      // some string was played: this one rings. Else the finger is there before the sound
+        slurred = slurs(s) : ba.sAndH(new);
+        // the finger of a slur leaves and arrives gently: to a near stop it goes, farther away it falls or leaves
+        time = select2(slurs(s), landing, select2(abs(stop(s) - stop(s)') <= 2, 0.010, 0.022)) : ba.sAndH(new);
+        glide(y) = select2(rings, target, from + (target - from)*select2(slurred, x, x*x*(3 - 2*x)))
+        with { from = ba.sAndH(new, y); x = min(1, _seconds(new)/max(1e-9, time)); };
     };
     // what a string wants to know of its pitch: samples to add to the delay for so many cents above the open string; for points, the cents
     delay = delay_of(I.board);
@@ -1359,8 +1367,12 @@ with { C = keyPlucks(I, key, velocity, gate); };
 //----------------`(vs.)bowedPlayer`--------------------------------
 // A bowed instrument played from signals. faust-rs only.
 //
-// A stroke begins when the gate opens, in the other direction each time. While the gate is open, a new key is played legato in the same stroke, and the bow turns
+// A stroke begins when the gate opens, in the other direction each time. While the gate is open, a new key is slurred in the same stroke, and the bow turns
 // when it comes to its end.
+//
+// In a slur, the finger glides to a stop one or two semitones away in 22 ms, and falls on one farther away in 10 ms. The bow gives up a third of its speed and of
+// its force meanwhile, and is back after 50 ms; to another string, it rolls over in 20 ms. The vibrato goes on, a little less for a moment. VibeStrings
+// draws these times and these shares for each slur; here they are its usual ones.
 //
 // #### Usage
 //
@@ -1391,43 +1403,66 @@ declare bowedPlayer license "GPL-3.0-only";
 bowedPlayer(I, key, velocity, gate, bend, vibrato, bow_place) = par(s, I.strings, under(s)) : bowed(I, C) : *(I.gain), si.block(I.strings)
 with {
     f = _finger(I, key, gate, 0.008);
-    C = environment { mute = 0; set = f.set; hair(s) = 0; damp(s) = I.bow_damping*_ever(f.leaves(s))*(1 - f.on(s))*(_seconds(f.leaves(s)) > 0.03); touch(s) = 0; touch_place(s) = 0; };
+    C = environment {
+        mute = 0;
+        set = f.set;
+        hair(s) = 0;
+        damp(s) = I.bow_damping*_ever(f.leaves(s))*(1 - f.on(s))*(_seconds(f.leaves(s)) > 0.03 + 0.02*rolled(s))
+            + 0.2*ba.take(s + 1, I.impedance)*_ever(f.slurs(s))*(_seconds(f.slurs(s)) < 0.012);      // the finger of a slur is soft
+        touch(s) = 0;
+        touch_place(s) = 0;
+    };
+    rolled(s) = gate > 0 : ba.sAndH(f.leaves(s));                              // the bow has left for another string, in the same stroke
     under(s) = f.delay(s, f.pitch(s) + 100*bend + sway), 0, 0, speed, force, spot
     with {
         begins = f.comes(s);
         goes = f.leaves(s);
         turns = turning & f.on(s) & (begins == 0);
-        event = begins | goes | turns;
-        what = select3(begins + 2*turns, 0, 1, 2) : ba.sAndH(event);         // the bow is off the string, comes on it, turns
-        by_kind(off, on, turned) = select3(what, off, on, turned);
-        // from the present value, or `start` on a string that the bow meets, through three points
-        track(start, x1, x2, x3) = step ~ _
+        slurs = f.slurs(s) & (turns == 0);
+        event = begins | goes | turns | slurs;
+        what = begins + 2*turns + 3*slurs : ba.sAndH(event);                   // the bow is off the string, comes on it, turns, slurs
+        by_kind(off, on, turned, slurred) = ba.selectn(4, what, off, on, turned, slurred);
+        rolls = (what == 0) & rolled(s);
+        // from the present value, or `start` on a string that the bow meets, through three points. stays: the share of the present value that is left
+        // when the bow begins to leave for another string
+        track(start, stays, x1, x2, x3) = step ~ _
         with {
-            step(y) = select2(t < t1, select2(t < t2, _ramp(t, t2, x2, t3, x3), _ramp(t, t1, x1, t2, x2)), _ramp(t, 0, ba.sAndH(event, select2(begins, y, start)), t1, x1));
+            step(y) = select2(t < t1, select2(t < t2, _ramp(t, t2, x2, t3, x3), _ramp(t, t1, first, t2, x2)), _ramp(t, 0, from, t1, first))
+            with { from = ba.sAndH(event, select2(begins, y, start)); first = select2(rolls, x1, stays*from); };
             t = _seconds(event);
-            t1 = by_kind(0.03, quick, 0.35*slow);
-            t2 = by_kind(0.03, quick + hold, slow);
-            t3 = by_kind(0.03, quick + 0.12, slow + 0.1);
+            t1 = by_kind(0.03 - 0.01*rolls, quick, 0.35*slow, 0.015);
+            t2 = by_kind(0.03 + 0.02*rolls, quick + hold, slow, 0.05);
+            t3 = by_kind(0.03 + 0.02*rolls, quick + 0.12, slow + 0.1, 0.05);
         };
         rise(haste) = max(haste*ba.take(s + 1, I.bow_rise), ba.take(s + 1, I.bow_least_rise));
-        loud = _clip(0, 1, (attack - 96)/31);                                  // a loud attack: the bow catches the string, then lets go
+        joined = gate' > 0 : ba.sAndH(begins);                                 // the bow comes from another string, in the same stroke
+        loud = _clip(0, 1, (attack - 96)/31)*(1 - joined);                     // a loud attack: the bow catches the string, then lets go
         quick = (1 - 0.5*loud)*rise(1.5 - 0.7*attack/127);
         slow = rise(1.5);
         grip = loud*ba.take(s + 1, I.bow_grip);
         hold = 0.03*(grip > 0);
-        bite = I.bow_bite*(0.85 + 0.25*attack/127);
-        meets = moving + (0.7 - moving)*exp(0 - _seconds(goes)/0.08) with { moving = ba.take(1, I.bow_landing); };
+        bite = select2(joined, I.bow_bite*(0.85 + 0.25*attack/127), 1);
+        meets = moving + (0.7 - moving)*exp(0 - _seconds(goes)/0.08)
+        with { usually = ba.take(1, I.bow_landing); moving = select2((gate' > 0) & (usually == 0), usually, 0.3); };
         v = way*pow(min(1, nearer), 0.75);
-        speed = track(meets*v, by_kind(0, 0.9*v, 0), by_kind(0, (0.9 + 0.1*hold/0.12)*v, 0.9*v), by_kind(0, v, v))*I.bow_speed*pow(level, 0.7);
-        force = track(ba.take(2, I.bow_landing)*w, by_kind(0, (bite + grip)*w, 0.7*w), by_kind(0, bite*w, w), by_kind(0, 1.05*w, 1.05*w))*pow(level, 0.8);
+        speed = track(meets*v, 1, by_kind(0, 0.9*v, 0, 0.7*v), by_kind(0, (0.9 + 0.1*hold/0.12)*v, 0.9*v, v), by_kind(0, v, v, v))*I.bow_speed*pow(level, 0.7);
+        force = track(ba.take(2, I.bow_landing)*w, 0.8, by_kind(0, (bite + grip)*w, 0.7*w, 0.65*w), by_kind(0, bite*w, w, 1.05*w), by_kind(0, 1.05*w, 1.05*w, 1.05*w))*pow(level, 0.8);
         // the bow follows a string that gets shorter: nearer to the bridge, and lighter
         w = ba.take(s + 1, I.bow_force)*pow(2, 0 - f.stop(s)*I.bow_relief/12)*(1 - (1 - I.bow_high)*_clip(0, 1, (f.stop(s) - 10)/3))
-            *pow(nearer, select2(nearer < 1, 0 - 1.2, 0 - 0.5)) : _settle(0.01, begins);
+            *pow(nearer, select2(nearer < 1, 0 - 1.2, 0 - 0.5)) : _settle(0.01, begins | slurs);
         usual = ba.take(s + 1, I.bow_place);
         spot = (abs(at - 1) > 0.02)*(_value(I, s, f.set(s), 0) - at*usual/_value(I, s, f.set(s), 8))
         with { at = nearer*pow(2, 0 - max(0, f.stop(s) - 12)/12) : _settle(0.03, ba.time == 0); };
-        // the hand waits, then the vibrato grows, below the pitch rather than above it
-        sway = 0 - 2*vibrato*I.vibrato_cents*(f.stop(s) > 0)*_clip(0, 1, (_seconds(f.stop(s) != f.stop(s)' | begins) - 0.12)/0.3)*(0.35 + sin(2*ma.PI*phase)) : si.smooth(ba.tau2pole(0.02));
+        // the vibrato is below the pitch rather than above it, and only of the string under the bow
+        sway = 0 - 2*vibrato*I.vibrato_cents*(f.stop(s) > 0)*f.on(s)*swing*(0.35 + sin(2*ma.PI*phase)) : si.smooth(ba.tau2pole(0.02));
+    };
+    // how much of the vibrato there is: the hand waits, then it grows; across a slur it goes on with three quarters of it, and the rest is soon back
+    swing = grow ~ _
+    with {
+        slurs = (starts == 0) & (gate > 0) & (key != key');
+        note = starts | slurs;
+        after(new, slurred) = select2(ba.sAndH(note, slurs), new, slurred);
+        grow(y) = kept + (1 - kept)*_clip(0, 1, (_seconds(note) - after(0.12, 0.05))/after(0.3, 0.25)) with { kept = ba.sAndH(note, 0.75*slurs*y); };
     };
     phase = (+(I.vibrato_rate/ma.SR) : ma.frac) ~ _;
     nearer = select2(bow_place < 0.5, pow(1.7, 2*bow_place - 1), pow(0.4, 1 - 2*bow_place));

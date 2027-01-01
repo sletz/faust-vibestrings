@@ -22,5 +22,11 @@
    "drift"
   ],
   "reason": "Under -70 dB, the end of a string that rings alone dies at another speed in single precision. The plugin and the page run in double"
+ },
+ "violin": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "Under -70 dB, one second after the bow has left: what the other strings still ring with is not the same after every stroke, 2.2e-4 mostly and 3e-4 now and then, in single and in double precision, and in VibeStrings as well. Friction is chaotic, so this does not fall on the same strokes in the two renders"
  }
 }

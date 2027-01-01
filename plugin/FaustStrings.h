@@ -85,10 +85,13 @@ public:
   void run(int n, double* out) override;
   void show(Shown& out) const override;
 
+  /// The finger of a slur: the pitch leaves gently and arrives gently.
+  void slide(int s, double semitones, double seconds);
   void bow(int s);                                     // it lies flat on the string, and pulls it along the top of the body
   void startHair(int s, double metres);
   bool quiet(int s) const;
   double place(int s, double metres) const { return bank_.place(s, used_[s], metres); }
+  double impedance(int s) const { return bank_.set(used_[s], s).impedance; }
   void settleHair() {}
   Table bowSpeed, bowForce, bowPlace;
   bool placed[kMostStrings] = {}, pressed = false;
@@ -98,6 +101,7 @@ private:
 
   const StringBank& bank_;
   int used_[kMostStrings] = {};
+  double slid_[kMostStrings] = {}, slides_[kMostStrings] = {}, slideFrom_[kMostStrings] = {};     // samples done and in all (0: no slide); cents at its start
   bool bowed_ = false;
 };
 

@@ -36,7 +36,7 @@ PluckStyle::PluckStyle(const InstrumentFile& file) : neck(file, "pluck", 0.0) {
 Plucked::Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, Schedule& schedule, std::uint64_t seed)
     : Voice(schedule), style_(style), strings_(std::move(strings)), hand_(limited(style.neck, *strings_)), slapped_(slapped), count_(style.neck.strings()), chance_(seed + 0x9A17u) {
   for (int s = 0; s < count_; ++s)
-    sways_.emplace_back(style.fretted ? kFrettedHabit : kViolinHabit, kFingerRate, kFingerCents, 1.0, style.fretted, static_cast<std::uint64_t>(s));
+    sways_.emplace_back(style.fretted ? kFrettedHabit : kViolinHabit, kFingerRate, kFingerCents, 1.0, style.fretted, seed + static_cast<std::uint64_t>(s));
   clear();
 }
 

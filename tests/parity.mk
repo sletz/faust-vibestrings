@@ -20,6 +20,18 @@ build/play: $(VIBESTRINGS)/cpp/tools/play_instrument.cpp $(ENGINE_OBJ)
 	sed 's/, threads, precise)/)/' $< > build/play.cpp
 	$(CXX) $(OPT) $(INCLUDES) -w build/play.cpp $(ENGINE_OBJ) -o $@
 
+# The same hands, whose slurs all have their usual times and shares instead of drawing them: those of the player in Faust
+build/usual/Bowed.cpp: $(HANDS)/Bowed.cpp
+	@mkdir -p build/usual
+	sed -E 's/(kGlideSpread|kEaseSpread) = [0-9.]+;/\1 = 0.0;/' $< > $@
+	test `grep -cE '(kGlideSpread|kEaseSpread) = 0.0;' $@` -eq 2
+
+build/usual/Bowed.o: build/usual/Bowed.cpp $(HEADERS)
+	$(CXX) $(OPT) $(INCLUDES) -w -c $< -o $@
+
+build/play_usual: build/play build/usual/Bowed.o
+	$(CXX) $(OPT) $(INCLUDES) -w build/play.cpp $(filter-out build/obj/Bowed.o,$(ENGINE_OBJ)) build/usual/Bowed.o -o $@
+
 # VibeStrings itself, with a kernel that measures the tension over the last period (tests/true_window.py says what else)
 UP = $(VIBESTRINGS)/cpp
 UPINC = -I$(UP)/engine -I$(UP)/adapters
@@ -111,8 +123,8 @@ parity-notes: build/play build/play_light build/play_original
 	$(PYTHON) tests/compare_notes.py build/play_original build/play $(VIBESTRINGS)
 	$(PYTHON) tests/compare_notes.py build/play_original build/play_light $(VIBESTRINGS) $(LIGHT)
 
-parity-players: build/play
-	$(PYTHON) tests/compare_players.py $(FAUSTPROBE) build/play
+parity-players: build/play build/play_usual
+	$(PYTHON) tests/compare_players.py $(FAUSTPROBE) build/play build/play_usual
 
 parity-room: build/room_original build/room_port
 	$(PYTHON) tests/compare_room.py build/room_original build/room_port

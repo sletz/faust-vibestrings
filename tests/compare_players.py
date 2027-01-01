@@ -2,10 +2,11 @@
 """The instruments written in Faust alone (dsp/<instrument>.dsp, with the players of vibestrings.lib) against the same strings played by the
 hands of VibeStrings: one key held, at three places of the neck and three velocities, then released.
 
-    compare_players.py FAUSTPROBE PLAY_PORT [instrument ...]
+    compare_players.py FAUSTPROBE PLAY_PORT PLAY_USUAL [instrument ...]
 
 The plucks must be the same; the strokes too, until hair that sticks and slips sets two computations apart (docs/port.md), then they must
-sound the same: level, octave bands and pitch of the note held. One more note of each bowed instrument lasts until the bow turns.
+sound the same: level, octave bands and pitch of the note held. One more note of each bowed instrument lasts until the bow turns, and three
+slurs are compared with PLAY_USUAL, the hands whose slurs all have their usual times: otherwise each slur draws its own.
 """
 import subprocess
 import sys
@@ -75,8 +76,30 @@ def turn(args):
     return name, key, 20 * np.log10(np.abs(x[at:m] - y[at:m]).max() / np.abs(x[:m]).max() + 1e-20)
 
 
+def slur(args):
+    """Two notes in one bow: the difference in the 50 ms in which the finger and the bow move, then what is heard of the second note. In blocks of one
+    sample, as for `turn`, and with the hands that do not draw the times of their slurs."""
+    probe, usual, name, first, second = args
+    file = HERE / "instruments" / f"{name}.vsinst"
+    rate = int(load(file)["strings/fs"])
+    at = START + int(0.7 * rate)
+    n = at + int(0.8 * rate)
+    with tempfile.TemporaryDirectory() as folder:
+        script, a, b = Path(folder) / "messages.txt", Path(folder) / "a.f64", Path(folder) / "b.npy"
+        script.write_text(f"0 articulation arco legato\n0 control vibrato 0\n{START} on {first} 90\n{at} on {second} 90\n{at + rate // 20} off {first}\n{n} end\n")
+        run(usual, file, script, a, rate, 1)
+        run(probe, "--double", "--sr", rate, "-n", n, "--in", "zero", "-I", HERE / "dsp", "--set", f"key={first}", "--set", "velocity=90", "--at", START, "gate=1",
+            "--at", at, f"key={second}", "--set", "vibrato=0", "--quiet", "--out", b, HERE / "dsp" / f"{name}.dsp")
+        x, y = np.fromfile(a).reshape(-1, 2)[:, 0], np.load(b).reshape(-1)
+    m = at + rate // 20
+    apart = 20 * np.log10(np.abs(x[at:m] - y[at:m]).max() / np.abs(x[:m]).max() + 1e-20)
+    compare_notes.RATE = rate
+    (l0, b0, p0), (l1, b1, p1) = (compare_notes.heard(z[n - rate // 2 : n], 440 * 2 ** ((second - 69) / 12)) for z in (x, y))
+    return name, first, second, apart, l1 - l0, np.abs(b1 - b0)[b0 > -30].max(), p1 - p0
+
+
 def main():
-    probe, play, *names = sys.argv[1:]
+    probe, play, usual, *names = sys.argv[1:]
     names = names or sorted(p.stem for p in (HERE / "dsp").glob("*.dsp") if (HERE / "dsp" / f"{p.stem}.lib").exists())
     jobs = []
     for name in names:
@@ -93,6 +116,15 @@ def main():
         for name, key, apart in pool.map(turn, long):
             bad += apart > -60
             print(f"{name:22s} key {key:3d}, when the bow turns: difference {apart:6.1f} dB{'' if apart <= -60 else '  <- too far'}")
+        # Up and down on the lowest string, then to the next one: four semitones up it, since lower the hands of the double bass stay on theirs
+        slurs = []
+        for n in (job[2] for job in long):
+            low, other = (int(k) for k in load(HERE / "instruments" / f"{n}.vsinst")["stroke/tuning"][:2])
+            slurs += [(probe, usual, n, low, low + 2), (probe, usual, n, low + 4, low + 2), (probe, usual, n, low + 2, other + 4)]
+        for name, first, second, apart, level, bands, pitch in pool.map(slur, slurs):
+            good = apart < -60 and abs(level) < 1 and bands < 3 and abs(pitch) < 3
+            bad += not good
+            print(f"{name:22s} key {first:3d} slurred to {second:3d}: difference {apart:6.1f} dB while the finger moves; level {level:+5.2f} dB, bands {bands:5.2f} dB, pitch {pitch:+5.2f} cents{'' if good else '  <- too far'}")
     if bad:
         sys.exit(f"{bad} notes are too far from the strings played by the hands")
 

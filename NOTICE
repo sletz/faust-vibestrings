@@ -14,7 +14,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file
 LICENSE, or https://www.gnu.org/licenses/.
 
 The port is a modified version of VibeStrings (the commit of
-reference/UPSTREAM_COMMIT), made in December 2026: its signal processing
+reference/UPSTREAM_COMMIT), made since December 2026: its signal processing
 rewritten in Faust (dsp/), its hands adapted to it (plugin/third_party/
 vibestrings), twelve of its instruments converted (instruments/, dsp/), a new
 plugin (plugin/) and a new web page (web/).

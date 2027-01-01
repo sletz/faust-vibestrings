@@ -57,7 +57,20 @@ def phrase(d, harder=0):
     if "vibrato" in d["controls"].split("\n"):
         out.append((at, "control vibrato 0.9"))
         note(low + 14, 0.7, name="vibrato")
-    if bowed:
+    if bowed:                                          # each key comes down before the last one rises; at the end, back to one that stayed down
+        out.append((at, "articulation arco legato"))
+        at += 480
+        line, each, over = (low + 7, low + 9, low + 5, low + 11, low + 16), int(0.35 * RATE), int(0.05 * RATE)
+        for k, key in enumerate(line):
+            out.append((at, f"on {key} {90 + harder}"))
+            out.append((at + each + over, f"off {key}"))
+            notes.append((f"slur, key {key}", at, at + each, 440 * 2 ** ((key - 69) / 12)))
+            at += each
+        at += over + int(0.3 * RATE)
+        out += [(at, f"on {low + 9} {90 + harder}"), (at + each, f"on {low + 10} {90 + harder}"), (at + 2 * each, f"off {low + 10}"), (at + 3 * each, f"off {low + 9}")]
+        notes.append(("slur back to a key held", at + 2 * each, at + 3 * each, 440 * 2 ** ((low - 60) / 12)))
+        at += 3 * each + int(0.3 * RATE)
+        out.append((at, f"articulation {d['articulations'].split(chr(10))[0]}"))
         out.append((at, "control bow place 0.1"))
         note(low + 14, 0.5, name="near the bridge")
         out.append((at, "control bow place 0.9"))

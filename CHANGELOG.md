@@ -1,5 +1,18 @@
 # Changes
 
+## 0.7.0
+
+Follows VibeStrings 0.4.0.
+
+- **Slurs of the bowed instruments** sound less like a synthesizer. The vibrato goes on across a slur instead of starting again on each note, the finger
+  glides to a near stop, the bow gives a little while it moves, and rolls over from one string to the next. No two slurs are alike.
+- The instruments that play alone in Faust (`bowedPlayer`, `bowed_ui`, `dsp/violin.dsp` and the others) have the same slurs, all with their usual
+  times. Their notes that start while another string still rings, and those slurred to another string, now also follow the hands of the plugin.
+- **Cello**: a new balance of its body, deeper and less metallic.
+- **Noise of the bow**: a rougher hair on the violin, the viola, the cello and the double bass, set by VibeStrings on recorded notes.
+- Not followed: the numbered players of VibeStrings 0.3.0, each with an instrument of their own. This port plays the instrument of the file.
+- `make parity` also compares slurs: of the strings alone, of whole phrases, and of the players in Faust.
+
 ## 0.6.0
 
 - Two more basses, whose strings really hit the fingerboard: slapped and fretless. Their strings are computed point by point
